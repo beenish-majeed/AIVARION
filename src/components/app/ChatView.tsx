@@ -465,33 +465,87 @@ export const ChatView: React.FC<ChatViewProps> = ({
         {/* Model Download Progress Indicator */}
         {(downloadProgress !== null || deviceInfo.status === 'downloading') && (
           <div
-            className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200 text-xs shadow-md space-y-2"
+            className="p-5 rounded-2xl bg-[#141417] border border-amber-500/40 shadow-xl space-y-3"
             role="status"
             aria-live="polite"
           >
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 font-semibold">
-                <Loader2 className="w-4 h-4 animate-spin text-amber-500" />
-                <span>Downloading On-Device Gemini Nano Model</span>
+              <div className="flex items-center gap-2 text-amber-400 font-semibold text-sm">
+                <Cpu className="w-4 h-4" />
+                <span>On-Device AI Engine Status: {deviceInfo.status.toUpperCase()}</span>
               </div>
-              <span className="font-mono text-[11px] text-amber-600 dark:text-amber-400">
+              <span className="font-mono text-xs text-amber-400 font-semibold">
                 {downloadProgress !== null ? `${downloadProgress}%` : 'In Progress...'}
               </span>
             </div>
-            <div className="w-full bg-amber-200/50 dark:bg-amber-950/60 rounded-full h-2 overflow-hidden border border-amber-500/20">
+            <div className="w-full bg-zinc-800 rounded-full h-2 overflow-hidden border border-amber-500/20">
               <div
                 className="bg-amber-500 h-full transition-all duration-300"
                 style={{ width: `${downloadProgress ?? 15}%` }}
               />
             </div>
-            <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
-              Browser component download managed by Chrome. Please keep this tab open during download.
+            <p className="text-xs text-zinc-300 leading-relaxed">
+              Browser component download managed by Chrome. If the download remains pending at 0%, ensure Optimization Guide performance checks are bypassed in Chrome flags.
             </p>
+
+            {initError && (
+              <div className="p-3 rounded-xl bg-red-950/40 border border-red-500/30 text-xs text-red-300 space-y-1">
+                <div className="font-semibold flex items-center gap-1.5 text-red-400">
+                  <AlertCircle className="w-3.5 h-3.5" />
+                  <span>Model Initialization Note</span>
+                </div>
+                <p className="text-[11px] text-red-200/90">{initError}</p>
+              </div>
+            )}
+
+            <div className="p-3 rounded-xl bg-black/40 border border-zinc-800/80 text-[11px] text-zinc-400 space-y-1 font-mono">
+              <div className="text-zinc-300 font-medium">Chrome Gemini Nano Configuration:</div>
+              <p>1. Open <span className="text-[#FF2DA8]">chrome://flags/#optimization-guide-on-device-model</span> &rarr; Set to <span className="text-emerald-400">Enabled BypassPerfRequirement</span></p>
+              <p>2. Open <span className="text-[#FF2DA8]">chrome://flags/#prompt-api-for-gemini-nano</span> &rarr; Set to <span className="text-emerald-400">Enabled</span></p>
+              <p>3. Relaunch Chrome &amp; open <span className="text-[#FF2DA8]">chrome://components</span> &rarr; Check for update on <span className="text-zinc-200">Optimization Guide On Device Model</span></p>
+            </div>
+
+            <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-zinc-800/80">
+              <div className="text-[11px] text-zinc-500 font-mono">
+                No cloud data has been transmitted. Your draft is ready for review.
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={handleInitializeDeviceModel}
+                  disabled={isInitializingModel}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-white bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/80 transition-all focus:outline-none focus:ring-2 focus:ring-[#FF2DA8] disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {isInitializingModel ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FF2DA8]" />
+                      <span>Initializing Model...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download className="w-3.5 h-3.5 text-[#FF2DA8]" />
+                      <span>Initialize &amp; Download Gemini Nano</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSwitchToCloud()}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full text-xs font-semibold text-white bg-[#FF2DA8] hover:bg-[#E02094] transition-all shadow-md shadow-[#FF2DA8]/20 focus:outline-none focus:ring-2 focus:ring-[#FF2DA8]"
+                >
+                  <CloudLightning className="w-3.5 h-3.5" />
+                  <span>Switch to Cloud mode</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
         {/* 1. On-Device Unavailable Non-Dead-End Notification */}
-        {localUnavailableAlert && (
+        {localUnavailableAlert && !(downloadProgress !== null || deviceInfo.status === 'downloading') && (
           <div
             className="p-5 rounded-2xl bg-[#141417] border border-amber-500/40 shadow-xl space-y-3"
             role="alert"
