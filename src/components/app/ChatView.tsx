@@ -14,6 +14,7 @@ import {
   RefreshCw,
   ArrowRight,
   ShieldAlert,
+  Download,
 } from 'lucide-react';
 import {
   ChatMessage,
@@ -90,6 +91,38 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
   // Cloud failure diagnostic info
   const [cloudError, setCloudError] = useState<CloudErrorInfo | null>(null);
+
+  // Model initialization state
+  const [isInitializingModel, setIsInitializingModel] = useState<boolean>(false);
+  const [initError, setInitError] = useState<string | null>(null);
+
+  const handleInitializeDeviceModel = async () => {
+    setIsInitializingModel(true);
+    setInitError(null);
+    setDownloadProgress(0);
+    try {
+      await initializeOnDeviceModel((prog) => {
+        setDownloadProgress(prog);
+      });
+      const updated = await checkDeviceModelAvailability();
+      setDeviceInfo(updated);
+      if (updated.status === 'ready') {
+        setLocalUnavailableAlert(null);
+        setDownloadProgress(null);
+      } else {
+        setLocalUnavailableAlert({
+          status: updated.status,
+          details: updated.details,
+          pendingPrompt: localUnavailableAlert?.pendingPrompt,
+        });
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setInitError(msg);
+    } finally {
+      setIsInitializingModel(false);
+    }
+  };
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -479,19 +512,58 @@ export const ChatView: React.FC<ChatViewProps> = ({
               {localUnavailableAlert.details}
             </p>
 
+            {initError && (
+              <div className="p-3 rounded-xl bg-red-950/40 border border-red-500/30 text-xs text-red-300 space-y-1">
+                <div className="font-semibold flex items-center gap-1.5 text-red-400">
+                  <AlertCircle className="w-3.5 h-3.5" />
+                  <span>Model Initialization Note</span>
+                </div>
+                <p className="text-[11px] text-red-200/90">{initError}</p>
+              </div>
+            )}
+
+            <div className="p-3 rounded-xl bg-black/40 border border-zinc-800/80 text-[11px] text-zinc-400 space-y-1 font-mono">
+              <div className="text-zinc-300 font-medium">Chrome Gemini Nano Configuration:</div>
+              <p>1. Open <span className="text-[#FF2DA8]">chrome://flags/#optimization-guide-on-device-model</span> &rarr; Set to <span className="text-emerald-400">Enabled BypassPerfRequirement</span></p>
+              <p>2. Open <span className="text-[#FF2DA8]">chrome://flags/#prompt-api-for-gemini-nano</span> &rarr; Set to <span className="text-emerald-400">Enabled</span></p>
+              <p>3. Relaunch Chrome &amp; open <span className="text-[#FF2DA8]">chrome://components</span> &rarr; Check for update on <span className="text-zinc-200">Optimization Guide On Device Model</span></p>
+            </div>
+
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-zinc-800/80">
               <div className="text-[11px] text-zinc-500 font-mono">
                 No cloud data has been transmitted. Your draft is ready for review.
               </div>
 
-              <button
-                onClick={() => handleSwitchToCloud(localUnavailableAlert.pendingPrompt)}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full text-xs font-semibold text-white bg-[#FF2DA8] hover:bg-[#E02094] transition-all shadow-md shadow-[#FF2DA8]/20 focus:outline-none focus:ring-2 focus:ring-[#FF2DA8]"
-              >
-                <CloudLightning className="w-3.5 h-3.5" />
-                <span>Switch to Cloud mode</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={handleInitializeDeviceModel}
+                  disabled={isInitializingModel}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-white bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/80 transition-all focus:outline-none focus:ring-2 focus:ring-[#FF2DA8] disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {isInitializingModel ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FF2DA8]" />
+                      <span>Initializing Model...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download className="w-3.5 h-3.5 text-[#FF2DA8]" />
+                      <span>Initialize &amp; Download Gemini Nano</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSwitchToCloud(localUnavailableAlert.pendingPrompt)}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full text-xs font-semibold text-white bg-[#FF2DA8] hover:bg-[#E02094] transition-all shadow-md shadow-[#FF2DA8]/20 focus:outline-none focus:ring-2 focus:ring-[#FF2DA8]"
+                >
+                  <CloudLightning className="w-3.5 h-3.5" />
+                  <span>Switch to Cloud mode</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
         )}

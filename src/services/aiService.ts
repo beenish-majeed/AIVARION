@@ -139,6 +139,10 @@ export async function initializeOnDeviceModel(
               const pe = e as ProgressEvent;
               if (pe.total && onProgress) {
                 onProgress(Math.round((pe.loaded / pe.total) * 100));
+              } else if (onProgress && typeof (e as unknown as { loaded?: number }).loaded === 'number') {
+                const loaded = (e as unknown as { loaded: number }).loaded;
+                const percent = loaded <= 1 ? Math.round(loaded * 100) : Math.round(loaded);
+                onProgress(percent);
               }
             });
           },
@@ -152,7 +156,7 @@ export async function initializeOnDeviceModel(
     }
   }
 
-  // 2. Firebase AI Logic model initialization
+  // 2. Firebase AI Logic model initialization (official SDK path)
   if (aiService) {
     try {
       const model = getGenerativeModel(aiService, {
