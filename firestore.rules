@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Validates that task document has required fields, valid types, and no unexpected keys
+    // Validates that task document has required fields, valid types, string size bounds, and no unexpected keys
     function isValidTask() {
       let incoming = request.resource.data;
       let allowedKeys = ['id', 'userId', 'planId', 'day', 'title', 'description', 'status', 'createdAt', 'approvedAt'];
@@ -11,14 +11,24 @@ service cloud.firestore {
       return incoming.keys().hasAll(requiredKeys) &&
              incoming.keys().hasOnly(allowedKeys) &&
              incoming.userId is string &&
+             incoming.userId.size() > 0 &&
+             incoming.userId.size() <= 128 &&
              incoming.title is string &&
-             incoming.title.size() > 0 &&
+             incoming.title.size() >= 2 &&
+             incoming.title.size() <= 200 &&
              incoming.status in ['pending', 'completed'] &&
              incoming.createdAt is number &&
-             incoming.approvedAt is number;
+             incoming.createdAt <= request.time.toMillis() &&
+             incoming.approvedAt is number &&
+             incoming.approvedAt <= request.time.toMillis() &&
+             incoming.approvedAt >= incoming.createdAt &&
+             (!('id' in incoming) || (incoming.id is string && incoming.id.size() <= 128)) &&
+             (!('planId' in incoming) || (incoming.planId is string && incoming.planId.size() <= 128)) &&
+             (!('day' in incoming) || (incoming.day is number && incoming.day >= 1 && incoming.day <= 30)) &&
+             (!('description' in incoming) || (incoming.description is string && incoming.description.size() <= 2000));
     }
 
-    // Tasks collection: scoped strictly to authenticated owner
+    // Tasks collection: scoped strictly to authenticated owner with field immutability on update
     match /tasks/{taskId} {
       allow read: if request.auth != null && 
                      resource != null && 
@@ -32,6 +42,8 @@ service cloud.firestore {
                        resource != null && 
                        request.auth.uid == resource.data.userId && 
                        request.auth.uid == request.resource.data.userId &&
+                       request.resource.data.userId == resource.data.userId &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
                        isValidTask();
                        
       allow delete: if request.auth != null && 
