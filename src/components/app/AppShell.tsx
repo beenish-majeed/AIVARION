@@ -439,6 +439,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               conversation={activeConversation}
               currentMode={currentMode}
               onSwitchMode={setCurrentMode}
+              onDeviceStatusChange={setDeviceStatus}
               onRequireCloudApproval={() => {
                 setActiveTab('plan');
               }}

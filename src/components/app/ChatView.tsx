@@ -48,6 +48,7 @@ interface ChatViewProps {
   currentMode: AIMode;
   onRequireCloudApproval?: (prompt: string) => void;
   onSwitchMode?: (mode: AIMode) => void;
+  onDeviceStatusChange?: (status: DeviceModelStatus) => void;
 }
 
 interface CloudApprovalDraft {
@@ -63,6 +64,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
   currentMode,
   onRequireCloudApproval,
   onSwitchMode,
+  onDeviceStatusChange,
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
@@ -152,6 +154,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
     checkDeviceModelAvailability().then((info) => {
       if (isMounted) {
         setDeviceInfo(info);
+        onDeviceStatusChange?.(info.status);
         if (info.status === 'ready') {
           setDownloadProgress(null);
           setLocalUnavailableAlert(null);
@@ -213,6 +216,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
       try {
         const availability = await checkDeviceModelAvailability();
         setDeviceInfo(availability);
+        onDeviceStatusChange?.(availability.status);
         if (availability.status === 'ready') {
           setDownloadProgress(null);
           setLocalUnavailableAlert(null);
@@ -220,6 +224,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
           await initializeOnDeviceModel((prog) => setDownloadProgress(prog));
           const refreshed = await checkDeviceModelAvailability();
           setDeviceInfo(refreshed);
+          onDeviceStatusChange?.(refreshed.status);
           if (refreshed.status === 'ready') {
             setDownloadProgress(null);
             setLocalUnavailableAlert(null);
@@ -259,6 +264,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
       } catch (err: unknown) {
         // Capture failure without dead end
         const errorText = err instanceof Error ? err.message : String(err);
+        onDeviceStatusChange?.('unavailable');
         setLocalUnavailableAlert({
           status: 'unavailable',
           details: errorText,
@@ -881,6 +887,12 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
           <button
             type="submit"
+            onClick={(e) => {
+              if (inputText.trim() && !isLoading) {
+                e.preventDefault();
+                handleSendMessage(e);
+              }
+            }}
             disabled={!inputText.trim() || isLoading}
             className="p-3.5 rounded-full bg-[#FF2DA8] hover:bg-[#E02094] text-white disabled:opacity-40 disabled:hover:bg-[#FF2DA8] transition-all duration-200 shadow-lg shadow-[#FF2DA8]/20 focus:outline-none focus:ring-2 focus:ring-[#FF2DA8]"
             aria-label="Send message"
