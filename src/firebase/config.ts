@@ -45,17 +45,33 @@ export const db: Firestore = getFirestore(app);
 // Bridge Chrome Prompt API to Firebase AI Logic LanguageModel provider
 if (typeof window !== 'undefined') {
   try {
+    // Preserve raw native LanguageModel before defining our bridge
+    const rawLM = (window as unknown as { LanguageModel?: unknown }).LanguageModel;
+    if (rawLM && !(rawLM as { __isAivarionBridge?: boolean }).__isAivarionBridge) {
+      (window as unknown as { _rawLanguageModel?: unknown })._rawLanguageModel = rawLM;
+    }
+
     const getNativePromptAPI = () => {
       // @ts-expect-error - Chrome Built-in AI Prompt API
-      return window.LanguageModel || window.ai?.languageModel;
+      const aiApi = window.ai?.languageModel;
+      if (aiApi) return aiApi;
+      const savedRaw = (window as unknown as { _rawLanguageModel?: unknown })._rawLanguageModel;
+      if (savedRaw) return savedRaw;
+      const currentLM = (window as unknown as { LanguageModel?: unknown }).LanguageModel;
+      if (currentLM && !(currentLM as { __isAivarionBridge?: boolean }).__isAivarionBridge) {
+        return currentLM;
+      }
+      return null;
     };
 
-    const nativeLM = getNativePromptAPI();
-    if (nativeLM) {
-      const bridge = {
-        // 1. availability matching @firebase/ai Availability enum ('available' | 'downloadable' | 'downloading' | 'unavailable')
-        availability: async (options?: Record<string, unknown>) => {
-          try {
+    const bridge = {
+      __isAivarionBridge: true,
+
+      // 1. availability matching @firebase/ai Availability enum ('available' | 'downloadable' | 'downloading' | 'unavailable')
+      availability: async (options?: Record<string, unknown>) => {
+        try {
+          const nativeLM = getNativePromptAPI();
+          if (nativeLM) {
             if (typeof nativeLM.availability === 'function') {
               const avail = await nativeLM.availability(options);
               if (avail === 'readily' || avail === 'available') return 'available';
@@ -70,73 +86,93 @@ if (typeof window !== 'undefined') {
               if (cap?.available === 'downloading') return 'downloading';
               return 'unavailable';
             }
-          } catch (err) {
-            console.warn('LanguageModel.availability bridge note:', err);
           }
-          return 'unavailable';
-        },
-
-        // 2. capabilities for direct callers
-        capabilities: async (options?: Record<string, unknown>) => {
-          if (typeof nativeLM.capabilities === 'function') {
-            return nativeLM.capabilities(options);
-          }
-          const avail = await nativeLM.availability?.(options);
-          return { available: avail };
-        },
-
-        // 3. create session with monitor progress and contents adapter
-        create: async (options?: Record<string, unknown>) => {
-          const session = await nativeLM.create(options);
-          return {
-            ...session,
-            // Adapts @firebase/ai format (array of { role, content }) or string to native prompt
-            prompt: async (contents: unknown, promptOptions?: Record<string, unknown>) => {
-              let promptText = '';
-              if (typeof contents === 'string') {
-                promptText = contents;
-              } else if (Array.isArray(contents)) {
-                promptText = contents
-                  .map((m) => {
-                    if (typeof m === 'string') return m;
-                    if (typeof m?.content === 'string') return m.content;
-                    if (Array.isArray(m?.content)) {
-                      return m.content
-                        .map((p: Record<string, unknown>) => (typeof p?.text === 'string' ? p.text : ''))
-                        .join('');
-                    }
-                    return String(m?.content || '');
-                  })
-                  .join('\n\n');
-              } else {
-                promptText = String(contents || '');
-              }
-
-              try {
-                return await session.prompt(promptText, promptOptions);
-              } catch {
-                return await session.prompt(contents, promptOptions);
-              }
-            },
-            destroy: () => session.destroy?.(),
-          };
-        },
-      };
-
-      try {
-        Object.defineProperty(window, 'LanguageModel', {
-          value: bridge,
-          writable: true,
-          configurable: true,
-          enumerable: true,
-        });
-      } catch {
-        try {
-          // @ts-expect-error - fallback assignment
-          window.LanguageModel = bridge;
-        } catch {
-          // Keep native if read-only
+        } catch (err) {
+          console.warn('LanguageModel.availability bridge note:', err);
         }
+        return 'unavailable';
+      },
+
+      // 2. capabilities for direct callers
+      capabilities: async (options?: Record<string, unknown>) => {
+        const nativeLM = getNativePromptAPI();
+        if (nativeLM && typeof nativeLM.capabilities === 'function') {
+          return nativeLM.capabilities(options);
+        }
+        if (nativeLM && typeof nativeLM.availability === 'function') {
+          const avail = await nativeLM.availability(options);
+          return { available: avail };
+        }
+        return { available: 'unavailable' };
+      },
+
+      // 3. create session with monitor progress and contents adapter
+      create: async (options?: Record<string, unknown>) => {
+        const nativeLM = getNativePromptAPI();
+        if (!nativeLM || typeof nativeLM.create !== 'function') {
+          throw new Error('Chrome Prompt API is not available on this device.');
+        }
+        const session = await nativeLM.create(options);
+        return {
+          ...session,
+          // Adapts @firebase/ai format (array of { role, content }) or string to native prompt
+          prompt: async (contents: unknown, promptOptions?: Record<string, unknown>) => {
+            let promptText = '';
+            if (typeof contents === 'string') {
+              promptText = contents;
+            } else if (Array.isArray(contents)) {
+              promptText = contents
+                .map((m) => {
+                  if (typeof m === 'string') return m;
+                  if (typeof m?.content === 'string') return m.content;
+                  if (Array.isArray(m?.content)) {
+                    return m.content
+                      .map((p: Record<string, unknown>) => {
+                        if (typeof p === 'string') return p;
+                        if (typeof p?.value === 'string') return p.value;
+                        if (typeof p?.text === 'string') return p.text;
+                        return '';
+                      })
+                      .join('');
+                  }
+                  if (Array.isArray((m as Record<string, unknown>)?.parts)) {
+                    return ((m as Record<string, unknown>).parts as Array<Record<string, unknown>>)
+                      .map((p) => (typeof p?.text === 'string' ? p.text : typeof p?.value === 'string' ? p.value : ''))
+                      .join('');
+                  }
+                  if (typeof m?.value === 'string') return m.value;
+                  if (typeof m?.text === 'string') return m.text;
+                  return String(m?.content || '');
+                })
+                .join('\n\n');
+            } else {
+              promptText = String(contents || '');
+            }
+
+            try {
+              return await session.prompt(promptText, promptOptions);
+            } catch {
+              return await session.prompt(contents, promptOptions);
+            }
+          },
+          destroy: () => session.destroy?.(),
+        };
+      },
+    };
+
+    try {
+      Object.defineProperty(window, 'LanguageModel', {
+        value: bridge,
+        writable: true,
+        configurable: true,
+        enumerable: true,
+      });
+    } catch {
+      try {
+        // @ts-expect-error - fallback assignment
+        window.LanguageModel = bridge;
+      } catch {
+        // Keep native if read-only
       }
     }
   } catch (bridgeErr) {

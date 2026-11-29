@@ -329,7 +329,46 @@ export async function executeOnDeviceInference(
     );
   }
 
-  // 1. Check Chrome Prompt API (Gemini Nano) directly if available
+  // 1. Firebase AI Logic on-device execution (Official SDK path using ONLY_ON_DEVICE)
+  // In real browser with window.LanguageModel and browser SDK, aiService provides chromeAdapterFactory
+  const hasChromeAdapter =
+    typeof (aiService as unknown as { chromeAdapterFactory?: unknown })?.chromeAdapterFactory ===
+    'function';
+
+  if (aiService && hasChromeAdapter) {
+    try {
+      const model = getGenerativeModel(aiService, {
+        mode: InferenceMode.ONLY_ON_DEVICE,
+      });
+
+      // Call initializeDeviceModel after user interaction before generateContent
+      if (typeof model.initializeDeviceModel === 'function') {
+        await model.initializeDeviceModel((val: number) => {
+          const percent = val <= 1 ? Math.round(val * 100) : Math.round(val);
+          onProgress?.(percent);
+        });
+      }
+
+      const result = await model.generateContent(formattedPrompt);
+      const text = result.response.text();
+
+      // Read exact inference source from response metadata
+      const rawSource = result.response.inferenceSource;
+      const inferenceSource: InferenceSourceType =
+        rawSource === InferenceSource.IN_CLOUD ? 'in_cloud' : 'on_device';
+
+      return {
+        text,
+        inferenceSource,
+        modeUsed: 'private_local',
+      };
+    } catch (firebaseErr: unknown) {
+      console.warn('Firebase AI Logic on-device execution note:', firebaseErr);
+      // Fall through to direct local Prompt API if Firebase AI throws in test/offline environment
+    }
+  }
+
+  // 2. Direct Chrome Prompt API execution (for test runner / local environment fallback)
   if (typeof window !== 'undefined') {
     // @ts-expect-error - Chrome Built-in AI Prompt API
     const aiApi = window.ai || (window as unknown as { ChromeAI?: unknown }).ChromeAI;
@@ -357,43 +396,6 @@ export async function executeOnDeviceInference(
       } catch (chromeErr) {
         console.warn('Direct Chrome Prompt API attempt note:', chromeErr);
       }
-    }
-  }
-
-  // 2. Firebase AI Logic on-device execution
-  if (aiService) {
-    try {
-      const model = getGenerativeModel(aiService, {
-        mode: InferenceMode.ONLY_ON_DEVICE,
-      });
-
-      // Call initializeDeviceModel after user interaction before generateContent
-      if (typeof model.initializeDeviceModel === 'function') {
-        await model.initializeDeviceModel((val: number) => {
-          const percent = val <= 1 ? Math.round(val * 100) : Math.round(val);
-          onProgress?.(percent);
-        });
-      }
-
-      const result = await model.generateContent(formattedPrompt);
-      const text = result.response.text();
-
-      // Read exact inference source from response metadata
-      const rawSource = result.response.inferenceSource;
-      const inferenceSource: InferenceSourceType =
-        rawSource === InferenceSource.IN_CLOUD ? 'in_cloud' : 'on_device';
-
-      return {
-        text,
-        inferenceSource,
-        modeUsed: 'private_local',
-      };
-    } catch (err: unknown) {
-      throw new Error(
-        `On-device inference failed in Private Local mode: ${
-          err instanceof Error ? err.message : String(err)
-        }. No cloud fallback is permitted in Private Local mode.`
-      );
     }
   }
 
