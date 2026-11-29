@@ -2,6 +2,7 @@ import {
   aiService,
   isFirebaseConfigured,
   ensureAnonymousAuth,
+  ensureLanguageModelBridge,
 } from '../firebase/config';
 import {
   getGenerativeModel,
@@ -54,8 +55,22 @@ export function isChromeDesktop139OrNewer(): {
   };
 }
 
+// Track whether a real test inference probe has succeeded in this session
+let hasVerifiedLocalInference = false;
+
+export function markLocalInferenceVerified(): void {
+  hasVerifiedLocalInference = true;
+}
+
+export function resetLocalInferenceVerification(): void {
+  hasVerifiedLocalInference = false;
+}
+
 // Check Chrome Prompt API and Firebase AI Logic device model availability
 export async function checkDeviceModelAvailability(): Promise<DeviceAvailabilityInfo> {
+  // Ensure Firebase AI Logic LanguageModel bridge is actively mounted on current window
+  ensureLanguageModelBridge();
+
   // 1. Check Chrome Prompt API / window.LanguageModel provider
   if (typeof window !== 'undefined') {
     const win = window as unknown as {
@@ -98,10 +113,38 @@ export async function checkDeviceModelAvailability(): Promise<DeviceAvailability
             });
           }
           if (avail === 'readily' || avail === 'available') {
+            // Verify genuine on-device inference succeeds (rejecting echo stubs) before declaring READY
+            if (!hasVerifiedLocalInference) {
+              try {
+                if (typeof lm.create === 'function') {
+                  const testSession = await (lm.create as Function)();
+                  try {
+                    const probePrompt = 'Respond with OK';
+                    const probeResp = await testSession.prompt(probePrompt);
+                    const validated = validateOnDeviceResponse(probeResp, probePrompt);
+                    if (validated && validated.length > 0) {
+                      hasVerifiedLocalInference = true;
+                    }
+                  } finally {
+                    testSession.destroy?.();
+                  }
+                }
+              } catch (probeErr) {
+                return {
+                  status: 'unavailable',
+                  engineName: 'Chrome Gemini Nano (On-Device)',
+                  details:
+                    probeErr instanceof Error
+                      ? probeErr.message
+                      : 'On-device model is not available in Chromium, or genuine local inference could not be completed.',
+                };
+              }
+            }
+
             return {
               status: 'ready',
               engineName: 'Chrome Gemini Nano (On-Device)',
-              details: 'Model is downloaded and ready for zero-latency local inference.',
+              details: 'Model is downloaded, verified, and ready for zero-latency local inference.',
             };
           } else if (
             avail === 'after-download' ||
@@ -120,10 +163,37 @@ export async function checkDeviceModelAvailability(): Promise<DeviceAvailability
         if (typeof lm.capabilities === 'function') {
           const capabilities = await lm.capabilities();
           if (capabilities?.available === 'readily' || capabilities?.available === 'available') {
+            if (!hasVerifiedLocalInference) {
+              try {
+                if (typeof lm.create === 'function') {
+                  const testSession = await (lm.create as Function)();
+                  try {
+                    const probePrompt = 'Respond with OK';
+                    const probeResp = await testSession.prompt(probePrompt);
+                    const validated = validateOnDeviceResponse(probeResp, probePrompt);
+                    if (validated && validated.length > 0) {
+                      hasVerifiedLocalInference = true;
+                    }
+                  } finally {
+                    testSession.destroy?.();
+                  }
+                }
+              } catch (probeErr) {
+                return {
+                  status: 'unavailable',
+                  engineName: 'Chrome Gemini Nano (On-Device)',
+                  details:
+                    probeErr instanceof Error
+                      ? probeErr.message
+                      : 'On-device model is not available in Chromium, or genuine local inference could not be completed.',
+                };
+              }
+            }
+
             return {
               status: 'ready',
               engineName: 'Chrome Gemini Nano (On-Device)',
-              details: 'Model is downloaded and ready for zero-latency local inference.',
+              details: 'Model is downloaded, verified, and ready for zero-latency local inference.',
             };
           } else if (capabilities?.available === 'after-download' || capabilities?.available === 'downloadable') {
             return {
@@ -423,114 +493,52 @@ export async function executeOnDeviceInference(
     );
   }
 
-  // 1. Firebase AI Logic on-device execution (Official SDK path using ONLY_ON_DEVICE)
-  // In real browser with window.LanguageModel and browser SDK, aiService provides chromeAdapterFactory
-  const hasChromeAdapter =
-    typeof (aiService as unknown as { chromeAdapterFactory?: unknown })?.chromeAdapterFactory ===
-    'function';
-
-  if (aiService && hasChromeAdapter) {
-    try {
-      const model = getGenerativeModel(aiService, {
-        mode: InferenceMode.ONLY_ON_DEVICE,
-        onDeviceParams: {
-          createOptions: {
-            expectedInputs: [{ type: 'text', languages: ['en'] }],
-            expectedOutputs: [{ type: 'text', languages: ['en'] }],
-          },
-        },
-      });
-
-      // Call initializeDeviceModel after user interaction before generateContent
-      if (typeof model.initializeDeviceModel === 'function') {
-        await model.initializeDeviceModel((val: number) => {
-          const percent = val <= 1 ? Math.round(val * 100) : Math.round(val);
-          onProgress?.(percent);
-        });
-      }
-
-      const result = await model.generateContent(formattedPrompt);
-      const text = result.response.text();
-      const validatedText = validateOnDeviceResponse(text, formattedPrompt);
-
-      // Read exact inference source from response metadata
-      const rawSource = result.response.inferenceSource;
-      const inferenceSource: InferenceSourceType =
-        rawSource === InferenceSource.IN_CLOUD ? 'in_cloud' : 'on_device';
-
-      return {
-        text: validatedText,
-        inferenceSource,
-        modeUsed: 'private_local',
-      };
-    } catch (firebaseErr: unknown) {
-      // If validation explicitly detected an echo stub or mock, rethrow immediately
-      if (
-        firebaseErr instanceof Error &&
-        (firebaseErr.message.includes('not available in Chromium') ||
-          firebaseErr.message.includes('returned the input unchanged') ||
-          firebaseErr.message.includes('empty response'))
-      ) {
-        throw firebaseErr;
-      }
-      console.warn('Firebase AI Logic on-device execution note:', firebaseErr);
-      // Fall through to direct local Prompt API if Firebase AI throws in test/offline environment
-    }
+  // Official Firebase AI Logic on-device execution (ONLY_ON_DEVICE - strictly zero cloud transmission)
+  ensureLanguageModelBridge();
+  if (!aiService) {
+    throw new Error('Firebase AI Logic SDK is not initialized.');
   }
 
-  // 2. Direct Chrome Prompt API execution (for test runner / local environment fallback)
-  if (typeof window !== 'undefined') {
-    const win = window as unknown as {
-      _rawLanguageModel?: { create?: Function };
-      LanguageModel?: { create?: Function };
-      ai?: { languageModel?: { create?: Function } };
-      ChromeAI?: { languageModel?: { create?: Function } };
-    };
-    const lm =
-      win.ai?.languageModel ||
-      win.LanguageModel ||
-      win._rawLanguageModel ||
-      win.ChromeAI?.languageModel;
+  const model = getGenerativeModel(aiService, {
+    mode: InferenceMode.ONLY_ON_DEVICE,
+    onDeviceParams: {
+      createOptions: {
+        expectedInputs: [{ type: 'text', languages: ['en'] }],
+        expectedOutputs: [{ type: 'text', languages: ['en'] }],
+      },
+    },
+  });
 
-    if (lm?.create) {
-      try {
-        const session = await lm.create({
-          systemPrompt:
-            'You are AIVARION, a helpful, private, local AI assistant. Keep responses clear, helpful, and concise.',
-          monitor(m: EventTarget) {
-            m.addEventListener('downloadprogress', (e: Event) => {
-              const pe = e as ProgressEvent;
-              if (pe.total && onProgress) {
-                onProgress(Math.round((pe.loaded / pe.total) * 100));
-              }
-            });
-          },
-        });
-        const responseText = await session.prompt(formattedPrompt);
-        session.destroy?.();
-        const validatedText = validateOnDeviceResponse(responseText, formattedPrompt);
-        return {
-          text: validatedText,
-          inferenceSource: 'on_device',
-          modeUsed: 'private_local',
-        };
-      } catch (chromeErr) {
-        if (
-          chromeErr instanceof Error &&
-          (chromeErr.message.includes('not available in Chromium') ||
-            chromeErr.message.includes('returned the input unchanged') ||
-            chromeErr.message.includes('empty response'))
-        ) {
-          throw chromeErr;
-        }
-        console.warn('Direct Chrome Prompt API attempt note:', chromeErr);
-      }
-    }
+
+
+  // Call initializeDeviceModel after user interaction before generateContent
+  if (typeof model.initializeDeviceModel === 'function') {
+    await model.initializeDeviceModel((val: number) => {
+      const percent = val <= 1 ? Math.round(val * 100) : Math.round(val);
+      onProgress?.(percent);
+    });
   }
 
-  throw new Error(
-    'On-device AI engine is currently unavailable on this device. Private Local mode will never route data to the cloud.'
-  );
+  const result = await model.generateContent(formattedPrompt);
+  const text = result.response.text();
+  const validatedText = validateOnDeviceResponse(text, formattedPrompt);
+
+  // Read exact inference source from response metadata
+  const rawSource = result.response.inferenceSource;
+  const inferenceSource: InferenceSourceType =
+    rawSource === InferenceSource.IN_CLOUD ? 'in_cloud' : 'on_device';
+
+  if (inferenceSource !== 'on_device') {
+    throw new Error('Firebase AI Logic SDK did not confirm on-device inference source.');
+  }
+
+  markLocalInferenceVerified();
+
+  return {
+    text: validatedText,
+    inferenceSource: 'on_device',
+    modeUsed: 'private_local',
+  };
 }
 
 // Smart Hybrid inference executor (PREFER_ON_DEVICE - cloud fallback only with explicit user permission)

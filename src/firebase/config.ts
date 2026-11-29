@@ -239,6 +239,142 @@ if (typeof window !== 'undefined') {
   }
 }
 
+export function ensureLanguageModelBridge(): void {
+  if (typeof window !== 'undefined') {
+    const current = (window as unknown as { LanguageModel?: { __isAivarionBridge?: boolean } }).LanguageModel;
+    if (!current || !current.__isAivarionBridge) {
+      try {
+        // @ts-expect-error - Chrome Built-in AI Prompt API
+        const aiApi = window.ai?.languageModel;
+        const bridge = {
+          __isAivarionBridge: true,
+          availability: async (options?: Record<string, unknown>) => {
+            const api = (window as unknown as { ai?: { languageModel?: Record<string, unknown> } }).ai?.languageModel;
+            if (api) {
+              if (typeof api.availability === 'function') {
+                try {
+                  const avail = await (api.availability as Function)();
+                  if (avail === 'readily' || avail === 'available') return 'available';
+                  if (avail === 'after-download' || avail === 'downloadable') return 'downloadable';
+                  if (avail === 'downloading') return 'downloading';
+                  return 'unavailable';
+                } catch {
+                  const avail = await (api.availability as Function)(options);
+                  if (avail === 'readily' || avail === 'available') return 'available';
+                  if (avail === 'after-download' || avail === 'downloadable') return 'downloadable';
+                  if (avail === 'downloading') return 'downloading';
+                  return 'unavailable';
+                }
+              }
+              if (typeof api.capabilities === 'function') {
+                const cap = await (api.capabilities as Function)(options);
+                if (cap?.available === 'readily' || cap?.available === 'available') return 'available';
+                if (cap?.available === 'after-download' || cap?.available === 'downloadable') return 'downloadable';
+                if (cap?.available === 'downloading') return 'downloading';
+                return 'unavailable';
+              }
+            }
+            return 'unavailable';
+          },
+          capabilities: async (options?: Record<string, unknown>) => {
+            const api = (window as unknown as { ai?: { languageModel?: Record<string, unknown> } }).ai?.languageModel;
+            if (api) {
+              if (typeof api.availability === 'function') {
+                const avail = await (api.availability as Function)(options);
+                return { available: avail };
+              }
+              if (typeof api.capabilities === 'function') {
+                return (api.capabilities as Function)(options);
+              }
+            }
+            return { available: 'unavailable' };
+          },
+          create: async (options?: Record<string, unknown>) => {
+            const api = (window as unknown as { ai?: { languageModel?: { create: Function } } }).ai?.languageModel;
+            if (!api || typeof api.create !== 'function') {
+              throw new Error('Chrome Prompt API is not available on this device.');
+            }
+            let session;
+            try {
+              session = await api.create(options);
+            } catch {
+              const cleanOpts: Record<string, unknown> = {};
+              if (options?.monitor) cleanOpts.monitor = options.monitor;
+              if (options?.signal) cleanOpts.signal = options.signal;
+              if (options?.systemPrompt) cleanOpts.systemPrompt = options.systemPrompt;
+              if (options?.temperature !== undefined) cleanOpts.temperature = options.temperature;
+              if (options?.topK !== undefined) cleanOpts.topK = options.topK;
+              session = await api.create(cleanOpts);
+            }
+            return {
+              ...session,
+              prompt: async (contents: unknown, promptOptions?: Record<string, unknown>) => {
+                let promptText = '';
+                if (typeof contents === 'string') {
+                  promptText = contents;
+                } else if (Array.isArray(contents)) {
+                  promptText = contents
+                    .map((m) => {
+                      if (typeof m === 'string') return m;
+                      if (typeof m?.content === 'string') return m.content;
+                      if (Array.isArray(m?.content)) {
+                        return m.content
+                          .map((p: Record<string, unknown>) => {
+                            if (typeof p === 'string') return p;
+                            if (typeof p?.value === 'string') return p.value;
+                            if (typeof p?.text === 'string') return p.text;
+                            return '';
+                          })
+                          .join('');
+                      }
+                      if (Array.isArray((m as Record<string, unknown>)?.parts)) {
+                        return ((m as Record<string, unknown>).parts as Array<Record<string, unknown>>)
+                          .map((p) => (typeof p?.text === 'string' ? p.text : typeof p?.value === 'string' ? p.value : ''))
+                          .join('');
+                      }
+                      if (typeof m?.value === 'string') return m.value;
+                      if (typeof m?.text === 'string') return m.text;
+                      return String(m?.content || '');
+                    })
+                    .join('\n\n');
+                } else {
+                  promptText = String(contents || '');
+                }
+
+                try {
+                  if (promptOptions !== undefined) {
+                    return await session.prompt(promptText, promptOptions);
+                  }
+                  return await session.prompt(promptText);
+                } catch {
+                  if (promptOptions !== undefined) {
+                    return await session.prompt(contents, promptOptions);
+                  }
+                  return await session.prompt(contents);
+                }
+              },
+              destroy: () => session.destroy?.(),
+            };
+          },
+        };
+
+        try {
+          Object.defineProperty(window, 'LanguageModel', {
+            value: bridge,
+            writable: true,
+            configurable: true,
+            enumerable: true,
+          });
+        } catch {
+          (window as unknown as { LanguageModel?: unknown }).LanguageModel = bridge;
+        }
+      } catch (e) {
+        console.warn('ensureLanguageModelBridge error:', e);
+      }
+    }
+  }
+}
+
 // Initialize Firebase App Check
 export let appCheck: AppCheck | null = null;
 
