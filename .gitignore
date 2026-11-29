@@ -31,4 +31,14 @@ dist-ssr
 firebase-debug.log
 firestore-debug.log
 
+# Credentials, keys, and service account files
+*serviceAccount*.json
+*service-account*.json
+*credentials*.json
+*.pem
+*.key
+*.p12
+*.keystore
+secrets.json
+
 aivarion-project.zip
