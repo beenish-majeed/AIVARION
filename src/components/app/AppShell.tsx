@@ -34,7 +34,7 @@ import {
   deleteConversation,
   ensureDefaultConversation,
 } from '../../db';
-import { checkDeviceModelAvailability } from '../../services/aiService';
+import { getOnDeviceStatus } from '../../services/aiService';
 import { ChatView } from './ChatView';
 import { LearnView } from './LearnView';
 import { NotesView } from './NotesView';
@@ -57,7 +57,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [editingConvId, setEditingConvId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [currentMode, setCurrentMode] = useState<AIMode>('private_local');
-  const [deviceStatus, setDeviceStatus] = useState<DeviceModelStatus>('ready');
+  const [deviceStatus, setDeviceStatus] = useState<string>('CHECKING');
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
 
   // Monitor network online/offline events
@@ -68,9 +68,9 @@ export const AppShell: React.FC<AppShellProps> = ({
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
-    // Initial check of on-device model status
-    checkDeviceModelAvailability().then((info) => {
-      setDeviceStatus(info.status);
+    // Initial check of on-device model status from single reader
+    getOnDeviceStatus().then((info) => {
+      setDeviceStatus(info.statusLabel);
     });
 
     return () => {
@@ -345,7 +345,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               <Cpu className="w-3.5 h-3.5 text-zinc-400" />
               <span>On-Device AI</span>
             </span>
-            <span className="text-zinc-700 dark:text-zinc-300 capitalize text-[11px] font-mono">{deviceStatus}</span>
+            <span className="text-zinc-700 dark:text-zinc-300 uppercase text-[11px] font-mono">{deviceStatus}</span>
           </div>
 
           <div className="flex items-center justify-between text-xs text-zinc-500 pt-1 border-t border-zinc-200 dark:border-zinc-800/60">

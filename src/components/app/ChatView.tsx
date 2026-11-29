@@ -37,7 +37,7 @@ import {
   initializeOnDeviceModel,
   extractRecentTurns,
   assembleContextPrompt,
-  checkDeviceModelAvailability,
+  getOnDeviceStatus,
   parseCloudError,
   DeviceAvailabilityInfo,
 } from '../../services/aiService';
@@ -48,7 +48,7 @@ interface ChatViewProps {
   currentMode: AIMode;
   onRequireCloudApproval?: (prompt: string) => void;
   onSwitchMode?: (mode: AIMode) => void;
-  onDeviceStatusChange?: (status: DeviceModelStatus) => void;
+  onDeviceStatusChange?: (status: string) => void;
 }
 
 interface CloudApprovalDraft {
@@ -71,22 +71,16 @@ export const ChatView: React.FC<ChatViewProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Device model status
+  // Device model status read from single getOnDeviceStatus() reader
   const [deviceInfo, setDeviceInfo] = useState<DeviceAvailabilityInfo>({
     status: 'ready',
+    statusLabel: 'READY',
     engineName: 'On-Device AI',
     details: 'Checking engine capabilities...',
   });
 
   // Device model download progress (0-100)
   const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
-
-  // Non-dead-end status for on-device unavailability
-  const [localUnavailableAlert, setLocalUnavailableAlert] = useState<{
-    status: DeviceModelStatus;
-    details: string;
-    pendingPrompt?: string;
-  } | null>(null);
 
   // Explicit Cloud approval preview modal draft
   const [approvalDraft, setApprovalDraft] = useState<CloudApprovalDraft | null>(null);
@@ -98,6 +92,19 @@ export const ChatView: React.FC<ChatViewProps> = ({
   const [isInitializingModel, setIsInitializingModel] = useState<boolean>(false);
   const [initError, setInitError] = useState<string | null>(null);
 
+  // Staged prompt for switching to cloud when local is not ready
+  const pendingPromptRef = useRef<string | null>(null);
+  const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
+
+  const refreshDeviceStatus = async () => {
+    const info = await getOnDeviceStatus();
+    setDeviceInfo(info);
+    onDeviceStatusChange?.(info.statusLabel);
+    if (info.status === 'ready') {
+      setDownloadProgress(null);
+    }
+  };
+
   const handleInitializeDeviceModel = async () => {
     setIsInitializingModel(true);
     setInitError(null);
@@ -106,28 +113,22 @@ export const ChatView: React.FC<ChatViewProps> = ({
       await initializeOnDeviceModel((prog) => {
         setDownloadProgress(prog);
       });
-      const updated = await checkDeviceModelAvailability();
+      const updated = await getOnDeviceStatus();
       setDeviceInfo(updated);
+      onDeviceStatusChange?.(updated.statusLabel);
       if (updated.status === 'ready') {
-        setLocalUnavailableAlert(null);
         setDownloadProgress(null);
-      } else {
-        setLocalUnavailableAlert({
-          status: updated.status,
-          details: updated.details,
-          pendingPrompt: localUnavailableAlert?.pendingPrompt,
-        });
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       setInitError(msg);
     } finally {
       setIsInitializingModel(false);
-      const finalCheck = await checkDeviceModelAvailability();
+      const finalCheck = await getOnDeviceStatus();
+      setDeviceInfo(finalCheck);
+      onDeviceStatusChange?.(finalCheck.statusLabel);
       if (finalCheck.status === 'ready') {
-        setDeviceInfo(finalCheck);
         setDownloadProgress(null);
-        setLocalUnavailableAlert(null);
       }
     }
   };
@@ -143,7 +144,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
         if (isMounted) {
           setMessages(msgs);
           setCloudError(null);
-          setLocalUnavailableAlert(null);
         }
       } catch (err) {
         console.error('Failed to load conversation messages:', err);
@@ -151,13 +151,12 @@ export const ChatView: React.FC<ChatViewProps> = ({
     }
     loadData();
 
-    checkDeviceModelAvailability().then((info) => {
+    getOnDeviceStatus().then((info) => {
       if (isMounted) {
         setDeviceInfo(info);
-        onDeviceStatusChange?.(info.status);
+        onDeviceStatusChange?.(info.statusLabel);
         if (info.status === 'ready') {
           setDownloadProgress(null);
-          setLocalUnavailableAlert(null);
         }
       }
     });
@@ -170,7 +169,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
   // Scroll to bottom on updates
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isLoading, approvalDraft, localUnavailableAlert, cloudError]);
+  }, [messages, isLoading, approvalDraft, deviceInfo.status, cloudError]);
 
   // Open the Cloud Approval Preview Modal with prompt and recent context turns
   const stageCloudApproval = (rawPrompt: string) => {
@@ -194,7 +193,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
     setInputText('');
     setCloudError(null);
-    setLocalUnavailableAlert(null);
+    pendingPromptRef.current = prompt;
+    setPendingPrompt(prompt);
 
     // Save user message locally
     const userMsg: ChatMessage = {
@@ -214,30 +214,24 @@ export const ChatView: React.FC<ChatViewProps> = ({
     if (currentMode === 'private_local') {
       setIsLoading(true);
       try {
-        const availability = await checkDeviceModelAvailability();
+        const availability = await getOnDeviceStatus();
         setDeviceInfo(availability);
-        onDeviceStatusChange?.(availability.status);
-        if (availability.status === 'ready') {
-          setDownloadProgress(null);
-          setLocalUnavailableAlert(null);
-        } else if (availability.status === 'downloading') {
-          await initializeOnDeviceModel((prog) => setDownloadProgress(prog));
-          const refreshed = await checkDeviceModelAvailability();
-          setDeviceInfo(refreshed);
-          onDeviceStatusChange?.(refreshed.status);
-          if (refreshed.status === 'ready') {
-            setDownloadProgress(null);
-            setLocalUnavailableAlert(null);
+        onDeviceStatusChange?.(availability.statusLabel);
+
+        if (availability.status !== 'ready') {
+          if (availability.status === 'needs_download' || availability.status === 'downloading') {
+            await initializeOnDeviceModel((prog) => setDownloadProgress(prog));
+            const refreshed = await getOnDeviceStatus();
+            setDeviceInfo(refreshed);
+            onDeviceStatusChange?.(refreshed.statusLabel);
+            if (refreshed.status !== 'ready') {
+              setIsLoading(false);
+              return;
+            }
+          } else {
+            setIsLoading(false);
+            return;
           }
-        } else {
-          // Do NOT show a dead-end message: show reason & offer switch to Cloud mode
-          setLocalUnavailableAlert({
-            status: availability.status,
-            details: availability.details,
-            pendingPrompt: prompt,
-          });
-          setIsLoading(false);
-          return;
         }
 
         const recentTurns = extractRecentTurns(messages, 4);
@@ -262,15 +256,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
         setMessages((prev) => [...prev, assistantMsg]);
         await saveMessage(assistantMsg);
       } catch (err: unknown) {
-        // Capture failure without dead end
         const errorText = err instanceof Error ? err.message : String(err);
-        onDeviceStatusChange?.('unavailable');
-        setLocalUnavailableAlert({
-          status: 'unavailable',
-          details: errorText,
-          pendingPrompt: prompt,
-        });
-
         const errorMsg: ChatMessage = {
           id: `msg_err_${Date.now()}`,
           conversationId: conversation.id,
@@ -384,7 +370,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
   // Switch to cloud mode when on-device AI is unavailable
   const handleSwitchToCloud = (promptToSend?: string) => {
-    setLocalUnavailableAlert(null);
     if (onSwitchMode) {
       onSwitchMode('cloud');
     }
@@ -503,8 +488,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
           </div>
         )}
 
-        {/* Model Download Progress Indicator */}
-        {(downloadProgress !== null || deviceInfo.status === 'downloading') && (
+        {/* On-Device Status Panel for Private Local Mode when not READY */}
+        {currentMode === 'private_local' && deviceInfo.status !== 'ready' && (
           <div
             className="p-5 rounded-2xl bg-[#141417] border border-amber-500/40 shadow-xl space-y-3"
             role="status"
@@ -513,20 +498,37 @@ export const ChatView: React.FC<ChatViewProps> = ({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-amber-400 font-semibold text-sm">
                 <Cpu className="w-4 h-4" />
-                <span>On-Device AI Engine Status: {deviceInfo.status.toUpperCase()}</span>
+                <span>On-Device AI Engine Status: {deviceInfo.statusLabel}</span>
               </div>
-              <span className="font-mono text-xs text-amber-400 font-semibold">
-                {downloadProgress !== null ? `${downloadProgress}%` : 'In Progress...'}
-              </span>
+              <div className="flex items-center gap-2">
+                {downloadProgress !== null && (
+                  <span className="font-mono text-xs text-amber-400 font-semibold">
+                    {`${downloadProgress}%`}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={refreshDeviceStatus}
+                  className="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
+                  title="Re-check on-device AI status"
+                  aria-label="Re-check status"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
-            <div className="w-full bg-zinc-800 rounded-full h-2 overflow-hidden border border-amber-500/20">
-              <div
-                className="bg-amber-500 h-full transition-all duration-300"
-                style={{ width: `${downloadProgress ?? 15}%` }}
-              />
-            </div>
+
+            {downloadProgress !== null && (
+              <div className="w-full bg-zinc-800 rounded-full h-2 overflow-hidden border border-amber-500/20">
+                <div
+                  className="bg-amber-500 h-full transition-all duration-300"
+                  style={{ width: `${downloadProgress}%` }}
+                />
+              </div>
+            )}
+
             <p className="text-xs text-zinc-300 leading-relaxed">
-              Browser component download managed by Chrome. If the download remains pending at 0%, ensure Optimization Guide performance checks are bypassed in Chrome flags.
+              {deviceInfo.details}
             </p>
 
             {initError && (
@@ -573,85 +575,15 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => handleSwitchToCloud()}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full text-xs font-semibold text-white bg-[#FF2DA8] hover:bg-[#E02094] transition-all shadow-md shadow-[#FF2DA8]/20 focus:outline-none focus:ring-2 focus:ring-[#FF2DA8]"
-                >
-                  <CloudLightning className="w-3.5 h-3.5" />
-                  <span>Switch to Cloud mode</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* 1. On-Device Unavailable Non-Dead-End Notification */}
-        {localUnavailableAlert && !(downloadProgress !== null || deviceInfo.status === 'downloading') && (
-          <div
-            className="p-5 rounded-2xl bg-[#141417] border border-amber-500/40 shadow-xl space-y-3"
-            role="alert"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2 text-amber-400 font-semibold text-sm">
-                <Cpu className="w-4 h-4" />
-                <span>
-                  On-Device AI Engine Status: {localUnavailableAlert.status.toUpperCase()}
-                </span>
-              </div>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
-                CLIENT_AI
-              </span>
-            </div>
-
-            <p className="text-xs text-zinc-300 leading-relaxed">
-              {localUnavailableAlert.details}
-            </p>
-
-            {initError && (
-              <div className="p-3 rounded-xl bg-red-950/40 border border-red-500/30 text-xs text-red-300 space-y-1">
-                <div className="font-semibold flex items-center gap-1.5 text-red-400">
-                  <AlertCircle className="w-3.5 h-3.5" />
-                  <span>Model Initialization Note</span>
-                </div>
-                <p className="text-[11px] text-red-200/90">{initError}</p>
-              </div>
-            )}
-
-            <div className="p-3 rounded-xl bg-black/40 border border-zinc-800/80 text-[11px] text-zinc-400 space-y-1 font-mono">
-              <div className="text-zinc-300 font-medium">Chrome Gemini Nano Configuration:</div>
-              <p>1. Open <span className="text-[#FF2DA8]">chrome://flags/#optimization-guide-on-device-model</span> &rarr; Set to <span className="text-emerald-400">Enabled BypassPerfRequirement</span></p>
-              <p>2. Open <span className="text-[#FF2DA8]">chrome://flags/#prompt-api-for-gemini-nano</span> &rarr; Set to <span className="text-emerald-400">Enabled</span></p>
-              <p>3. Relaunch Chrome &amp; open <span className="text-[#FF2DA8]">chrome://components</span> &rarr; Check for update on <span className="text-zinc-200">Optimization Guide On Device Model</span></p>
-            </div>
-
-            <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-zinc-800/80">
-              <div className="text-[11px] text-zinc-500 font-mono">
-                No cloud data has been transmitted. Your draft is ready for review.
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                <button
-                  type="button"
-                  onClick={handleInitializeDeviceModel}
-                  disabled={isInitializingModel}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-white bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/80 transition-all focus:outline-none focus:ring-2 focus:ring-[#FF2DA8] disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  {isInitializingModel ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FF2DA8]" />
-                      <span>Initializing Model...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Download className="w-3.5 h-3.5 text-[#FF2DA8]" />
-                      <span>Initialize &amp; Download Gemini Nano</span>
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleSwitchToCloud(localUnavailableAlert.pendingPrompt)}
+                  onClick={() =>
+                    handleSwitchToCloud(
+                      pendingPromptRef.current ||
+                        pendingPrompt ||
+                        messages.slice().reverse().find((m) => m.role === 'user')?.content ||
+                        inputText ||
+                        undefined
+                    )
+                  }
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full text-xs font-semibold text-white bg-[#FF2DA8] hover:bg-[#E02094] transition-all shadow-md shadow-[#FF2DA8]/20 focus:outline-none focus:ring-2 focus:ring-[#FF2DA8]"
                 >
                   <CloudLightning className="w-3.5 h-3.5" />
@@ -887,12 +819,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
           <button
             type="submit"
-            onClick={(e) => {
-              if (inputText.trim() && !isLoading) {
-                e.preventDefault();
-                handleSendMessage(e);
-              }
-            }}
             disabled={!inputText.trim() || isLoading}
             className="p-3.5 rounded-full bg-[#FF2DA8] hover:bg-[#E02094] text-white disabled:opacity-40 disabled:hover:bg-[#FF2DA8] transition-all duration-200 shadow-lg shadow-[#FF2DA8]/20 focus:outline-none focus:ring-2 focus:ring-[#FF2DA8]"
             aria-label="Send message"

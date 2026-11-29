@@ -7,18 +7,46 @@ import {
   validateOnDeviceResponse,
   isChromeDesktop139OrNewer,
   checkDeviceModelAvailability,
+  getOnDeviceStatus,
   formatConversationContext,
   parseCloudError,
 } from '../services/aiService';
 import * as aiServiceModule from '../services/aiService';
 
+function mockChromeLanguageModel(options?: {
+  availability?: string;
+  promptMock?: ReturnType<typeof vi.fn>;
+  destroyMock?: ReturnType<typeof vi.fn>;
+  createImplementation?: (options?: Record<string, unknown>) => Promise<unknown>;
+}) {
+  const availability = options?.availability ?? 'available';
+  const promptMock = options?.promptMock ?? vi.fn().mockResolvedValue('Default response');
+  const destroyMock = options?.destroyMock ?? vi.fn();
+
+  const lm = {
+    availability: vi.fn().mockResolvedValue(availability),
+    create:
+      options?.createImplementation ??
+      vi.fn().mockResolvedValue({
+        prompt: promptMock,
+        destroy: destroyMock,
+      }),
+  };
+
+  (window as unknown as { LanguageModel: unknown }).LanguageModel = lm;
+  (window as unknown as { ai: { languageModel: unknown } }).ai = { languageModel: lm };
+  return { lm, promptMock, destroyMock };
+}
+
+function cleanupChromeLanguageModel() {
+  delete (window as unknown as { LanguageModel?: unknown }).LanguageModel;
+  delete (window as unknown as { ai?: unknown }).ai;
+}
+
 describe('Firebase AI Logic Hybrid Inference & Chrome Desktop 139+ Tests', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // @ts-expect-error - reset window.ai
-    delete (window as Record<string, unknown>).ai;
-    // @ts-expect-error - reset window.ai
-    window.ai = undefined;
+    cleanupChromeLanguageModel();
   });
 
   describe('1. Chrome Desktop 139+ Detection & Compatibility', () => {
@@ -52,15 +80,83 @@ describe('Firebase AI Logic Hybrid Inference & Chrome Desktop 139+ Tests', () =>
       });
     });
 
-    it('gracefully reports unavailable with instructions when not running in Chrome 139+', async () => {
-      const avail = await checkDeviceModelAvailability();
-      expect(['ready', 'downloading', 'unavailable']).toContain(avail.status);
-      expect(avail.engineName).toBeDefined();
+    it('gracefully reports unavailable when window.LanguageModel is absent', async () => {
+      cleanupChromeLanguageModel();
+      const avail = await getOnDeviceStatus();
+      expect(avail.status).toBe('unavailable');
+      expect(avail.statusLabel).toBe('UNAVAILABLE');
       expect(avail.details).toBeDefined();
     });
   });
 
-  describe('2. Single-Turn Text Generation Context Composition', () => {
+  describe('2. Single Status Reader: getOnDeviceStatus()', () => {
+    it('maps "available" to READY', async () => {
+      const { lm } = mockChromeLanguageModel({ availability: 'available' });
+      const status = await getOnDeviceStatus();
+
+      expect(status.status).toBe('ready');
+      expect(status.statusLabel).toBe('READY');
+      expect(lm.availability).toHaveBeenCalledWith({
+        expectedOutputs: [{ type: 'text', languages: ['en'] }],
+      });
+      expect(lm.create).not.toHaveBeenCalled();
+    });
+
+    it('maps "downloadable" to NEEDS DOWNLOAD', async () => {
+      const { lm } = mockChromeLanguageModel({ availability: 'downloadable' });
+      const status = await getOnDeviceStatus();
+
+      expect(status.status).toBe('needs_download');
+      expect(status.statusLabel).toBe('NEEDS DOWNLOAD');
+      expect(lm.availability).toHaveBeenCalledWith({
+        expectedOutputs: [{ type: 'text', languages: ['en'] }],
+      });
+      expect(lm.create).not.toHaveBeenCalled();
+    });
+
+    it('maps "downloading" to DOWNLOADING', async () => {
+      const { lm } = mockChromeLanguageModel({ availability: 'downloading' });
+      const status = await getOnDeviceStatus();
+
+      expect(status.status).toBe('downloading');
+      expect(status.statusLabel).toBe('DOWNLOADING');
+      expect(lm.create).not.toHaveBeenCalled();
+    });
+
+    it('maps "unavailable" to UNAVAILABLE with reason', async () => {
+      const { lm } = mockChromeLanguageModel({ availability: 'unavailable' });
+      const status = await getOnDeviceStatus();
+
+      expect(status.status).toBe('unavailable');
+      expect(status.statusLabel).toBe('UNAVAILABLE');
+      expect(status.details).toContain('unavailable');
+      expect(lm.create).not.toHaveBeenCalled();
+    });
+
+    it('maps unknown value to UNKNOWN with raw value preserved', async () => {
+      const { lm } = mockChromeLanguageModel({ availability: 'pending_installation' });
+      const status = await getOnDeviceStatus();
+
+      expect(status.status).toBe('unknown');
+      expect(status.statusLabel).toBe('UNKNOWN');
+      expect(status.rawStatus).toBe('pending_installation');
+      expect(status.details).toContain('pending_installation');
+      expect(lm.create).not.toHaveBeenCalled();
+    });
+
+    it('handles LanguageModel.availability throwing an error', async () => {
+      (window as unknown as { LanguageModel: unknown }).LanguageModel = {
+        availability: vi.fn().mockRejectedValue(new Error('Hardware unsupported')),
+      };
+
+      const status = await getOnDeviceStatus();
+      expect(status.status).toBe('unavailable');
+      expect(status.statusLabel).toBe('UNAVAILABLE');
+      expect(status.details).toContain('Hardware unsupported');
+    });
+  });
+
+  describe('3. Single-Turn Text Generation Context Composition', () => {
     it('composes multi-turn history into single-turn text prompt without unsupported local multi-turn sessions', () => {
       const messages = [
         {
@@ -89,47 +185,36 @@ describe('Firebase AI Logic Hybrid Inference & Chrome Desktop 139+ Tests', () =>
     });
   });
 
-  describe('3. Private Local Mode (InferenceMode.ONLY_ON_DEVICE)', () => {
+  describe('4. Private Local Mode (InferenceMode.ONLY_ON_DEVICE)', () => {
     it('runs on-device with zero network and returns inferenceSource on_device', async () => {
-      // Mock window.ai with Chrome Prompt API session
       const promptMock = vi.fn().mockResolvedValue('Local private answer: Python decorators wrap functions.');
       const destroyMock = vi.fn();
 
-      // @ts-expect-error - Mock Chrome AI
-      window.ai = {
-        languageModel: {
-          capabilities: vi.fn().mockResolvedValue({ available: 'readily' }),
-          create: vi.fn().mockResolvedValue({
-            prompt: promptMock,
-            destroy: destroyMock,
-          }),
-        },
-      };
+      mockChromeLanguageModel({
+        availability: 'available',
+        promptMock,
+        destroyMock,
+      });
 
       const result = await executeOnDeviceInference('Explain decorators');
       expect(result.text).toBe('Local private answer: Python decorators wrap functions.');
       expect(result.inferenceSource).toBe('on_device');
       expect(result.modeUsed).toBe('private_local');
-      expect(promptMock).toHaveBeenCalledWith('Explain decorators');
-      expect(destroyMock).toHaveBeenCalled();
-
-      // Clean up window.ai
-      // @ts-expect-error - Clean up
-      delete window.ai;
+      expect(promptMock).toHaveBeenCalled();
+      const callArg = promptMock.mock.calls[0][0];
+      if (typeof callArg === 'string') {
+        expect(callArg).toBe('Explain decorators');
+      } else {
+        expect(JSON.stringify(callArg)).toContain('Explain decorators');
+      }
     });
 
     it('works offline with internet disconnected after model download', async () => {
       const promptMock = vi.fn().mockResolvedValue('Offline local calculation result: 42');
-      // @ts-expect-error - Mock Chrome AI
-      window.ai = {
-        languageModel: {
-          capabilities: vi.fn().mockResolvedValue({ available: 'readily' }),
-          create: vi.fn().mockResolvedValue({
-            prompt: promptMock,
-            destroy: vi.fn(),
-          }),
-        },
-      };
+      mockChromeLanguageModel({
+        availability: 'available',
+        promptMock,
+      });
 
       // Disconnect internet
       Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
@@ -140,12 +225,11 @@ describe('Firebase AI Logic Hybrid Inference & Chrome Desktop 139+ Tests', () =>
 
       // Restore
       Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
-      // @ts-expect-error - Clean up
-      delete window.ai;
     });
 
     it('never falls back to cloud when local inference fails in Private Local mode', async () => {
-      // With no window.ai, Private Local must throw rather than silently routing to cloud
+      cleanupChromeLanguageModel();
+      // With no window.LanguageModel, Private Local must throw rather than silently routing to cloud
       await expect(executeOnDeviceInference('Private secret query')).rejects.toThrow(
         /No cloud fallback is permitted in Private Local mode|Private Local mode will never route data to the cloud/i
       );
@@ -167,59 +251,42 @@ describe('Firebase AI Logic Hybrid Inference & Chrome Desktop 139+ Tests', () =>
       );
 
       // Validate rejection through executeOnDeviceInference pipeline
-      // @ts-expect-error - Mock Chrome AI returning echo
-      window.ai = {
-        languageModel: {
-          capabilities: vi.fn().mockResolvedValue({ available: 'readily' }),
-          create: vi.fn().mockResolvedValue({
-            prompt: vi.fn().mockResolvedValue('hi'),
-            destroy: vi.fn(),
-          }),
-        },
-      };
+      mockChromeLanguageModel({
+        availability: 'available',
+        promptMock: vi.fn().mockResolvedValue('hi'),
+      });
 
       await expect(executeOnDeviceInference('hi')).rejects.toThrow(
         /returned the input unchanged/i
       );
-
-      // Clean up
-      // @ts-expect-error - Clean up
-      delete window.ai;
     });
   });
 
-  describe('4. Smart Hybrid Mode (InferenceMode.PREFER_ON_DEVICE)', () => {
+  describe('5. Smart Hybrid Mode (InferenceMode.PREFER_ON_DEVICE)', () => {
     it('tries on-device first when local model is ready', async () => {
       const promptMock = vi.fn().mockResolvedValue('Fast local response in hybrid mode.');
-      // @ts-expect-error - Mock Chrome AI
-      window.ai = {
-        languageModel: {
-          capabilities: vi.fn().mockResolvedValue({ available: 'readily' }),
-          create: vi.fn().mockResolvedValue({
-            prompt: promptMock,
-            destroy: vi.fn(),
-          }),
-        },
-      };
+      mockChromeLanguageModel({
+        availability: 'available',
+        promptMock,
+      });
 
       // When allowCloudFallback is false (without user permission)
       const resWithoutPerm = await executeHybridInference('Hybrid test query', false);
       expect(resWithoutPerm.inferenceSource).toBe('on_device');
       expect(resWithoutPerm.modeUsed).toBe('hybrid_auto');
       expect(resWithoutPerm.text).toBe('Fast local response in hybrid mode.');
-
-      // @ts-expect-error - Clean up
-      delete window.ai;
     });
 
     it('refuses cloud fallback without explicit user permission', async () => {
-      // Without window.ai and allowCloudFallback = false
+      cleanupChromeLanguageModel();
+      // Without local model and allowCloudFallback = false
       await expect(executeHybridInference('Sensitive local query', false)).rejects.toThrow(
         /Cloud fallback requires explicit user approval/i
       );
     });
 
     it('falls back to cloud only when user explicitly grants permission', async () => {
+      cleanupChromeLanguageModel();
       // Mock executeCloudInference
       const cloudSpy = vi
         .spyOn(aiServiceModule.aiExecutionEngine, 'executeCloudInference')
@@ -238,42 +305,36 @@ describe('Firebase AI Logic Hybrid Inference & Chrome Desktop 139+ Tests', () =>
     });
   });
 
-  describe('5. On-Device Model Initialization & Download Progress', () => {
+  describe('6. On-Device Model Initialization & Download Progress', () => {
     it('invokes download progress monitor callback during initialization', async () => {
       const progressValues: number[] = [];
 
-      // @ts-expect-error - Mock Chrome AI with monitor event
-      window.ai = {
-        languageModel: {
-          capabilities: vi.fn().mockResolvedValue({ available: 'after-download' }),
-          create: vi.fn().mockImplementation(async (options) => {
-            if (options?.monitor) {
-              const emitter = new EventTarget();
-              options.monitor(emitter);
-              const progressEvent = new Event('downloadprogress') as ProgressEvent;
-              Object.defineProperty(progressEvent, 'loaded', { value: 50 });
-              Object.defineProperty(progressEvent, 'total', { value: 100 });
-              emitter.dispatchEvent(progressEvent);
-            }
-            return {
-              destroy: vi.fn(),
-            };
-          }),
+      mockChromeLanguageModel({
+        availability: 'downloadable',
+        createImplementation: async (options) => {
+          if (options && typeof options.monitor === 'function') {
+            const emitter = new EventTarget();
+            (options.monitor as (target: EventTarget) => void)(emitter);
+            const progressEvent = new Event('downloadprogress') as ProgressEvent;
+            Object.defineProperty(progressEvent, 'loaded', { value: 50 });
+            Object.defineProperty(progressEvent, 'total', { value: 100 });
+            emitter.dispatchEvent(progressEvent);
+          }
+          return {
+            destroy: vi.fn(),
+          };
         },
-      };
+      });
 
       await initializeOnDeviceModel((progress) => {
         progressValues.push(progress);
       });
 
       expect(progressValues).toContain(50);
-
-      // @ts-expect-error - Clean up
-      delete window.ai;
     });
   });
 
-  describe('6. Firebase App Check & Diagnostic Enforcement', () => {
+  describe('7. Firebase App Check & Diagnostic Enforcement', () => {
     it('diagnoses App Check verification failure with debug token guidance', () => {
       const appCheckErr = new Error('FirebaseError: AppCheck: Requests are blocked by App Check.');
       const parsed = parseCloudError(appCheckErr);

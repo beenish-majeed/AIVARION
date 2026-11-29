@@ -2,7 +2,12 @@ export type AIMode = 'private_local' | 'hybrid_auto' | 'cloud';
 
 export type InferenceSourceType = 'on_device' | 'in_cloud';
 
-export type DeviceModelStatus = 'unavailable' | 'downloading' | 'ready';
+export type DeviceModelStatus =
+  | 'ready'
+  | 'needs_download'
+  | 'downloading'
+  | 'unavailable'
+  | 'unknown';
 
 export interface ContextTurn {
   id: string;

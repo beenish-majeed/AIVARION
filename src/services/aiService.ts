@@ -2,7 +2,6 @@ import {
   aiService,
   isFirebaseConfigured,
   ensureAnonymousAuth,
-  ensureLanguageModelBridge,
 } from '../firebase/config';
 import {
   getGenerativeModel,
@@ -28,6 +27,8 @@ export interface AIResponseResult {
 
 export interface DeviceAvailabilityInfo {
   status: DeviceModelStatus;
+  statusLabel: 'READY' | 'NEEDS DOWNLOAD' | 'DOWNLOADING' | 'UNAVAILABLE' | 'UNKNOWN';
+  rawStatus?: string;
   downloadProgress?: number;
   engineName: string;
   details: string;
@@ -66,166 +67,115 @@ export function resetLocalInferenceVerification(): void {
   hasVerifiedLocalInference = false;
 }
 
-// Check Chrome Prompt API and Firebase AI Logic device model availability
-export async function checkDeviceModelAvailability(): Promise<DeviceAvailabilityInfo> {
-  // Ensure Firebase AI Logic LanguageModel bridge is actively mounted on current window
-  ensureLanguageModelBridge();
-
-  // 1. Check Chrome Prompt API / window.LanguageModel provider
-  if (typeof window !== 'undefined') {
-    const win = window as unknown as {
-      _rawLanguageModel?: Record<string, unknown>;
-      LanguageModel?: Record<string, unknown>;
-      ai?: { languageModel?: Record<string, unknown> };
-      ChromeAI?: Record<string, unknown>;
+/**
+ * Single status reader function for on-device AI model availability.
+ * Calls LanguageModel.availability({ expectedOutputs: [{ type: 'text', languages: ['en'] }] }) only.
+ * No expectedInputs, no create(), no empty-argument call.
+ */
+export async function getOnDeviceStatus(): Promise<DeviceAvailabilityInfo> {
+  if (typeof window === 'undefined') {
+    return {
+      status: 'unavailable',
+      statusLabel: 'UNAVAILABLE',
+      engineName: 'Chrome Built-in AI',
+      details: 'Window environment is not available.',
     };
-
-    const hasPromptMethods = (obj: unknown): boolean => {
-      if (!obj || (typeof obj !== 'object' && typeof obj !== 'function')) return false;
-      const candidate = obj as Record<string, unknown>;
-      return (
-        typeof candidate.availability === 'function' ||
-        typeof candidate.capabilities === 'function' ||
-        typeof candidate.create === 'function'
-      );
-    };
-
-    // Prioritize active window.ai.languageModel, then window.LanguageModel bridge or raw instance
-    const lm =
-      (hasPromptMethods(win.ai?.languageModel) ? win.ai?.languageModel : null) ||
-      (hasPromptMethods(win.LanguageModel) ? win.LanguageModel : null) ||
-      (hasPromptMethods(win._rawLanguageModel) ? win._rawLanguageModel : null) ||
-      win.ai?.languageModel ||
-      win.LanguageModel ||
-      win.ChromeAI;
-
-    if (lm) {
-      try {
-        // 1. Prioritize official modern availability() API (Chrome 131+)
-        if (typeof lm.availability === 'function') {
-          let avail;
-          try {
-            avail = await lm.availability();
-          } catch {
-            avail = await lm.availability({
-              expectedInputs: [{ type: 'text', languages: ['en'] }],
-              expectedOutputs: [{ type: 'text', languages: ['en'] }],
-            });
-          }
-          if (avail === 'readily' || avail === 'available') {
-            // Verify genuine on-device inference succeeds (rejecting echo stubs) before declaring READY
-            if (!hasVerifiedLocalInference) {
-              try {
-                if (typeof lm.create === 'function') {
-                  const testSession = await (lm.create as Function)();
-                  try {
-                    const probePrompt = 'Respond with OK';
-                    const probeResp = await testSession.prompt(probePrompt);
-                    const validated = validateOnDeviceResponse(probeResp, probePrompt);
-                    if (validated && validated.length > 0) {
-                      hasVerifiedLocalInference = true;
-                    }
-                  } finally {
-                    testSession.destroy?.();
-                  }
-                }
-              } catch (probeErr) {
-                return {
-                  status: 'unavailable',
-                  engineName: 'Chrome Gemini Nano (On-Device)',
-                  details:
-                    probeErr instanceof Error
-                      ? probeErr.message
-                      : 'On-device model is not available in Chromium, or genuine local inference could not be completed.',
-                };
-              }
-            }
-
-            return {
-              status: 'ready',
-              engineName: 'Chrome Gemini Nano (On-Device)',
-              details: 'Model is downloaded, verified, and ready for zero-latency local inference.',
-            };
-          } else if (
-            avail === 'after-download' ||
-            avail === 'downloadable' ||
-            avail === 'downloading'
-          ) {
-            return {
-              status: 'downloading',
-              engineName: 'Chrome Gemini Nano (On-Device)',
-              details: 'Device model download required or in progress.',
-            };
-          }
-        }
-
-        // 2. Check legacy capabilities() only if availability() was not defined
-        if (typeof lm.capabilities === 'function') {
-          const capabilities = await lm.capabilities();
-          if (capabilities?.available === 'readily' || capabilities?.available === 'available') {
-            if (!hasVerifiedLocalInference) {
-              try {
-                if (typeof lm.create === 'function') {
-                  const testSession = await (lm.create as Function)();
-                  try {
-                    const probePrompt = 'Respond with OK';
-                    const probeResp = await testSession.prompt(probePrompt);
-                    const validated = validateOnDeviceResponse(probeResp, probePrompt);
-                    if (validated && validated.length > 0) {
-                      hasVerifiedLocalInference = true;
-                    }
-                  } finally {
-                    testSession.destroy?.();
-                  }
-                }
-              } catch (probeErr) {
-                return {
-                  status: 'unavailable',
-                  engineName: 'Chrome Gemini Nano (On-Device)',
-                  details:
-                    probeErr instanceof Error
-                      ? probeErr.message
-                      : 'On-device model is not available in Chromium, or genuine local inference could not be completed.',
-                };
-              }
-            }
-
-            return {
-              status: 'ready',
-              engineName: 'Chrome Gemini Nano (On-Device)',
-              details: 'Model is downloaded, verified, and ready for zero-latency local inference.',
-            };
-          } else if (capabilities?.available === 'after-download' || capabilities?.available === 'downloadable') {
-            return {
-              status: 'downloading',
-              engineName: 'Chrome Gemini Nano (On-Device)',
-              details: 'Device model download in progress via browser components.',
-            };
-          }
-        }
-      } catch (err) {
-        console.warn('Error reading Chrome AI languageModel availability:', err);
-      }
-    }
   }
 
-  // 2. Check if running in Chrome Desktop 139+
-  const chromeCheck = isChromeDesktop139OrNewer();
-  let details =
-    'On-device Gemini Nano requires Chrome Desktop with Prompt API enabled (chrome://flags/#prompt-api) and Optimization Guide enabled with performance bypass (chrome://flags/#optimization-guide-on-device-model -> Enabled BypassPerfRequirement).';
-  if (!chromeCheck.isChrome) {
-    details =
-      'Unsupported browser for on-device inference. Please use Google Chrome Desktop version 139 or newer.';
-  } else if (!chromeCheck.isVersion139Plus) {
-    details = `Chrome version ${chromeCheck.version ?? 'detected'} is older than version 139. Please update Google Chrome Desktop.`;
-  }
-
-  return {
-    status: 'unavailable',
-    engineName: 'Chrome Prompt API (Gemini Nano)',
-    details,
+  const win = window as unknown as {
+    LanguageModel?: {
+      availability?: (options: {
+        expectedOutputs: Array<{ type: string; languages: string[] }>;
+      }) => Promise<string>;
+    };
+    ai?: {
+      languageModel?: {
+        availability?: (options: {
+          expectedOutputs: Array<{ type: string; languages: string[] }>;
+        }) => Promise<string>;
+      };
+    };
   };
+
+  const lm = win.LanguageModel || win.ai?.languageModel;
+
+  if (!lm || typeof lm.availability !== 'function') {
+    return {
+      status: 'unavailable',
+      statusLabel: 'UNAVAILABLE',
+      engineName: 'Chrome Built-in AI',
+      details: 'window.LanguageModel is not available in this browser environment.',
+    };
+  }
+
+  try {
+    const rawResult = await lm.availability({
+      expectedOutputs: [{ type: 'text', languages: ['en'] }],
+    });
+
+    const normalized =
+      typeof rawResult === 'string' ? rawResult.toLowerCase().trim() : String(rawResult);
+
+    if (normalized === 'available' || normalized === 'readily') {
+      return {
+        status: 'ready',
+        statusLabel: 'READY',
+        rawStatus: typeof rawResult === 'string' ? rawResult : String(rawResult),
+        engineName: 'Chrome Gemini Nano (On-Device)',
+        details: 'Model is downloaded and ready for on-device inference.',
+      };
+    }
+
+    if (normalized === 'downloadable' || normalized === 'after-download') {
+      return {
+        status: 'needs_download',
+        statusLabel: 'NEEDS DOWNLOAD',
+        rawStatus: typeof rawResult === 'string' ? rawResult : String(rawResult),
+        engineName: 'Chrome Gemini Nano (On-Device)',
+        details: 'Model assets are available for download.',
+      };
+    }
+
+    if (normalized === 'downloading') {
+      return {
+        status: 'downloading',
+        statusLabel: 'DOWNLOADING',
+        rawStatus: typeof rawResult === 'string' ? rawResult : String(rawResult),
+        engineName: 'Chrome Gemini Nano (On-Device)',
+        details: 'Model download is currently in progress in Chrome components.',
+      };
+    }
+
+    if (normalized === 'unavailable') {
+      return {
+        status: 'unavailable',
+        statusLabel: 'UNAVAILABLE',
+        rawStatus: typeof rawResult === 'string' ? rawResult : String(rawResult),
+        engineName: 'Chrome Gemini Nano (On-Device)',
+        details: 'LanguageModel reports unavailable for requested outputs.',
+      };
+    }
+
+    return {
+      status: 'unknown',
+      statusLabel: 'UNKNOWN',
+      rawStatus: String(rawResult),
+      engineName: 'Chrome Gemini Nano (On-Device)',
+      details: `LanguageModel returned raw value: "${rawResult}".`,
+    };
+  } catch (err: unknown) {
+    const reason = err instanceof Error ? err.message : String(err);
+    return {
+      status: 'unavailable',
+      statusLabel: 'UNAVAILABLE',
+      rawStatus: reason,
+      engineName: 'Chrome Gemini Nano (On-Device)',
+      details: `LanguageModel.availability call failed: ${reason}`,
+    };
+  }
 }
+
+export const checkDeviceModelAvailability = getOnDeviceStatus;
 
 // Explicit on-device model initialization with progress monitoring
 export async function initializeOnDeviceModel(
@@ -233,12 +183,17 @@ export async function initializeOnDeviceModel(
 ): Promise<void> {
   // 1. Direct Chrome Prompt API / window.ai download monitor (Chrome 139+)
   if (typeof window !== 'undefined') {
-    // @ts-expect-error - Chrome Prompt API
-    const aiApi = window.ai;
-    const lm =
-      aiApi?.languageModel ||
-      (window as unknown as { _rawLanguageModel?: { create: Function } })._rawLanguageModel ||
-      (window as unknown as { LanguageModel?: { create: Function } }).LanguageModel;
+    const win = window as unknown as {
+      LanguageModel?: {
+        create?: (options?: Record<string, unknown>) => Promise<{ destroy?: () => void }>;
+      };
+      ai?: {
+        languageModel?: {
+          create?: (options?: Record<string, unknown>) => Promise<{ destroy?: () => void }>;
+        };
+      };
+    };
+    const lm = win.LanguageModel || win.ai?.languageModel;
 
     if (lm?.create) {
       try {
@@ -494,7 +449,6 @@ export async function executeOnDeviceInference(
   }
 
   // Official Firebase AI Logic on-device execution (ONLY_ON_DEVICE - strictly zero cloud transmission)
-  ensureLanguageModelBridge();
   if (!aiService) {
     throw new Error('Firebase AI Logic SDK is not initialized.');
   }

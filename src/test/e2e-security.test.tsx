@@ -72,16 +72,18 @@ describe('AIVARION Phase 6: E2E Security, Offline Queue & Approval Gates', () =>
     it('never contacts cloud in Private Local mode when local AI is active', async () => {
       const mockCloudApproval = vi.fn();
 
-      // Mock on-device window.ai Chrome Prompt API
-      // @ts-expect-error - mock chrome prompt api
-      window.ai = {
-        languageModel: {
-          capabilities: async () => ({ available: 'readily' }),
-          create: async () => ({
-            prompt: async () => 'Handled strictly on device',
-          }),
-        },
+      // Mock on-device Chrome Prompt API
+      const mockLm = {
+        availability: async () => 'available',
+        create: async () => ({
+          prompt: async () => 'Handled strictly on device',
+          destroy: () => {},
+        }),
       };
+      // @ts-expect-error - mock chrome prompt api
+      window.LanguageModel = mockLm;
+      // @ts-expect-error - mock chrome prompt api
+      window.ai = { languageModel: mockLm };
 
       const result = await routeAIRequest({
         prompt: 'Help me analyze this offline note',
@@ -96,7 +98,9 @@ describe('AIVARION Phase 6: E2E Security, Offline Queue & Approval Gates', () =>
       });
       expect(mockCloudApproval).not.toHaveBeenCalled();
 
-      // Clean up window.ai
+      // Clean up window mocks
+      // @ts-expect-error - cleanup
+      delete window.LanguageModel;
       // @ts-expect-error - cleanup
       delete window.ai;
     });

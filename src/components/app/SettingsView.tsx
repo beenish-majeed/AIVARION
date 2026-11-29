@@ -13,7 +13,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { AIMode, DeviceModelStatus } from '../../types';
-import { checkDeviceModelAvailability, DeviceAvailabilityInfo } from '../../services/aiService';
+import { getOnDeviceStatus, DeviceAvailabilityInfo } from '../../services/aiService';
 import { clearAllLocalData } from '../../db';
 
 interface SettingsViewProps {
@@ -27,6 +27,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const [deviceInfo, setDeviceInfo] = useState<DeviceAvailabilityInfo>({
     status: 'ready',
+    statusLabel: 'READY',
     engineName: 'Checking...',
     details: 'Inspecting client machine capabilities...',
   });
@@ -35,7 +36,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [clearedMessage, setClearedMessage] = useState(false);
 
   const refreshStatus = async () => {
-    const info = await checkDeviceModelAvailability();
+    const info = await getOnDeviceStatus();
     setDeviceInfo(info);
     setIsOnline(navigator.onLine);
   };
@@ -166,17 +167,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
             <div className="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 space-y-1">
               <div className="text-xs text-zinc-500">Status</div>
-              <div className="flex items-center gap-2 text-sm font-bold capitalize text-zinc-900 dark:text-white">
+              <div className="flex items-center gap-2 text-sm font-bold uppercase text-zinc-900 dark:text-white">
                 <span
                   className={`w-2 h-2 rounded-full ${
                     deviceInfo.status === 'ready'
                       ? 'bg-[#D4FF3F]'
                       : deviceInfo.status === 'downloading'
                       ? 'bg-amber-400 animate-pulse'
+                      : deviceInfo.status === 'needs_download'
+                      ? 'bg-sky-400'
                       : 'bg-zinc-400 dark:bg-zinc-600'
                   }`}
                 />
-                <span>{deviceInfo.status}</span>
+                <span>{deviceInfo.statusLabel}</span>
               </div>
             </div>
 
