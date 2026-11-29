@@ -64,10 +64,24 @@ export async function checkDeviceModelAvailability(): Promise<DeviceAvailability
       ai?: { languageModel?: Record<string, unknown> };
       ChromeAI?: Record<string, unknown>;
     };
+
+    const hasPromptMethods = (obj: unknown): boolean => {
+      if (!obj || (typeof obj !== 'object' && typeof obj !== 'function')) return false;
+      const candidate = obj as Record<string, unknown>;
+      return (
+        typeof candidate.availability === 'function' ||
+        typeof candidate.capabilities === 'function' ||
+        typeof candidate.create === 'function'
+      );
+    };
+
+    // Prioritize active window.ai.languageModel, then window.LanguageModel bridge or raw instance
     const lm =
-      win._rawLanguageModel ||
-      win.LanguageModel ||
+      (hasPromptMethods(win.ai?.languageModel) ? win.ai?.languageModel : null) ||
+      (hasPromptMethods(win.LanguageModel) ? win.LanguageModel : null) ||
+      (hasPromptMethods(win._rawLanguageModel) ? win._rawLanguageModel : null) ||
       win.ai?.languageModel ||
+      win.LanguageModel ||
       win.ChromeAI;
 
     if (lm) {
@@ -366,21 +380,21 @@ export function validateOnDeviceResponse(text: string, formattedPrompt: string):
     lower.startsWith('echo:')
   ) {
     throw new Error(
-      'On-device AI engine is in stub/echo mode and cannot perform genuine inference.'
+      `On-device model is not available in Chromium, or genuine local inference could not be completed. The API returned the input unchanged: "${trimmed}".`
     );
   }
 
   // 2. Detect exact echoed prompt (case-insensitive trim)
   if (lower === lowerPrompt) {
     throw new Error(
-      'On-device AI engine returned an uninitialized echo of the input prompt instead of generating a response.'
+      `On-device model is not available in Chromium, or genuine local inference could not be completed. The API returned the input unchanged: "${trimmed}".`
     );
   }
 
   // 3. Detect if response is just the quoted prompt
   if (lower === `"${lowerPrompt}"` || lower === `'${lowerPrompt}'`) {
     throw new Error(
-      'On-device AI engine echoed the input prompt instead of generating a real response.'
+      `On-device model is not available in Chromium, or genuine local inference could not be completed. The API returned the input unchanged: "${trimmed}".`
     );
   }
 
@@ -390,7 +404,7 @@ export function validateOnDeviceResponse(text: string, formattedPrompt: string):
     (lower.startsWith('user:') && lower.includes('assistant:'))
   ) {
     throw new Error(
-      'On-device AI engine echoed the conversation context prompt instead of generating a response.'
+      `On-device model is not available in Chromium, or genuine local inference could not be completed. The API returned the input unchanged: "${trimmed}".`
     );
   }
 
@@ -453,9 +467,9 @@ export async function executeOnDeviceInference(
       // If validation explicitly detected an echo stub or mock, rethrow immediately
       if (
         firebaseErr instanceof Error &&
-        (firebaseErr.message.includes('stub/echo mode') ||
-          firebaseErr.message.includes('uninitialized echo') ||
-          firebaseErr.message.includes('echoed the input prompt'))
+        (firebaseErr.message.includes('not available in Chromium') ||
+          firebaseErr.message.includes('returned the input unchanged') ||
+          firebaseErr.message.includes('empty response'))
       ) {
         throw firebaseErr;
       }
@@ -473,9 +487,9 @@ export async function executeOnDeviceInference(
       ChromeAI?: { languageModel?: { create?: Function } };
     };
     const lm =
-      win._rawLanguageModel ||
-      win.LanguageModel ||
       win.ai?.languageModel ||
+      win.LanguageModel ||
+      win._rawLanguageModel ||
       win.ChromeAI?.languageModel;
 
     if (lm?.create) {
@@ -503,9 +517,9 @@ export async function executeOnDeviceInference(
       } catch (chromeErr) {
         if (
           chromeErr instanceof Error &&
-          (chromeErr.message.includes('stub/echo mode') ||
-            chromeErr.message.includes('uninitialized echo') ||
-            chromeErr.message.includes('echoed the input prompt'))
+          (chromeErr.message.includes('not available in Chromium') ||
+            chromeErr.message.includes('returned the input unchanged') ||
+            chromeErr.message.includes('empty response'))
         ) {
           throw chromeErr;
         }

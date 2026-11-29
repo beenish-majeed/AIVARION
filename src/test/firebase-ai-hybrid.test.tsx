@@ -154,14 +154,14 @@ describe('Firebase AI Logic Hybrid Inference & Chrome Desktop 139+ Tests', () =>
     it('rejects echoed input and stub warnings as false successes', async () => {
       // Validate direct function behavior
       expect(() => validateOnDeviceResponse('hi', 'hi')).toThrow(
-        /uninitialized echo/i
+        /returned the input unchanged/i
       );
       expect(() =>
         validateOnDeviceResponse(
           'On-device model is not available in Chromium, this API is just echoing back the input: hi',
           'hi'
         )
-      ).toThrow(/stub\/echo mode/i);
+      ).toThrow(/returned the input unchanged/i);
       expect(() => validateOnDeviceResponse('   ', 'Explain gravity')).toThrow(
         /empty response/i
       );
@@ -179,7 +179,7 @@ describe('Firebase AI Logic Hybrid Inference & Chrome Desktop 139+ Tests', () =>
       };
 
       await expect(executeOnDeviceInference('hi')).rejects.toThrow(
-        /uninitialized echo/i
+        /returned the input unchanged/i
       );
 
       // Clean up

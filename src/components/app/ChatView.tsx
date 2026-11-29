@@ -264,6 +264,19 @@ export const ChatView: React.FC<ChatViewProps> = ({
           details: errorText,
           pendingPrompt: prompt,
         });
+
+        const errorMsg: ChatMessage = {
+          id: `msg_err_${Date.now()}`,
+          conversationId: conversation.id,
+          role: 'assistant',
+          content: `⚠️ ${errorText}`,
+          createdAt: Date.now(),
+          inferenceSource: undefined,
+          modeUsed: 'private_local',
+        };
+
+        setMessages((prev) => [...prev, errorMsg]);
+        await saveMessage(errorMsg);
       } finally {
         setIsLoading(false);
       }
@@ -414,7 +427,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 {/* Inference Source & Metadata Footer */}
                 <div className="mt-3 pt-2.5 border-t border-zinc-200 dark:border-zinc-700/50 flex items-center justify-between gap-4 text-[11px] text-zinc-500 dark:text-zinc-400">
                   <div className="flex items-center gap-2">
-                    {msg.inferenceSource ? (
+                    {msg.inferenceSource && !msg.content.startsWith('⚠️') ? (
                       <span
                         className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded font-mono text-[10px] font-semibold ${
                           msg.inferenceSource === 'on_device'

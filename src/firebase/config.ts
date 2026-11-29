@@ -45,23 +45,56 @@ export const db: Firestore = getFirestore(app);
 // Bridge Chrome Prompt API to Firebase AI Logic LanguageModel provider
 if (typeof window !== 'undefined') {
   try {
-    // Preserve raw native LanguageModel before defining our bridge
+    const hasPromptMethods = (obj: unknown): boolean => {
+      if (!obj || (typeof obj !== 'object' && typeof obj !== 'function')) return false;
+      const candidate = obj as Record<string, unknown>;
+      return (
+        typeof candidate.availability === 'function' ||
+        typeof candidate.capabilities === 'function' ||
+        typeof candidate.create === 'function'
+      );
+    };
+
+    // Preserve raw native LanguageModel before defining our bridge only if it has methods
     const rawLM = (window as unknown as { LanguageModel?: unknown }).LanguageModel;
-    if (rawLM && !(rawLM as { __isAivarionBridge?: boolean }).__isAivarionBridge) {
+    if (
+      rawLM &&
+      !(rawLM as { __isAivarionBridge?: boolean }).__isAivarionBridge &&
+      hasPromptMethods(rawLM)
+    ) {
       (window as unknown as { _rawLanguageModel?: unknown })._rawLanguageModel = rawLM;
     }
 
     const getNativePromptAPI = () => {
+      // 1. Direct Chrome Prompt API on window.ai (Standard Chrome Desktop implementation)
+      // @ts-expect-error - Chrome Built-in AI Prompt API
+      const aiApi = window.ai?.languageModel;
+      if (hasPromptMethods(aiApi)) return aiApi;
+
+      // 2. Saved raw LanguageModel IF it implements prompt methods
       const savedRaw = (window as unknown as { _rawLanguageModel?: unknown })._rawLanguageModel;
-      if (savedRaw) return savedRaw;
+      if (hasPromptMethods(savedRaw)) return savedRaw;
+
+      // 3. Current window.LanguageModel if not our bridge and implements prompt methods
       const currentLM = (window as unknown as { LanguageModel?: unknown }).LanguageModel;
-      if (currentLM && !(currentLM as { __isAivarionBridge?: boolean }).__isAivarionBridge) {
+      if (
+        currentLM &&
+        !(currentLM as { __isAivarionBridge?: boolean }).__isAivarionBridge &&
+        hasPromptMethods(currentLM)
+      ) {
         return currentLM;
       }
-      // @ts-expect-error - Chrome Built-in AI Prompt API fallback
-      const aiApi = window.ai?.languageModel;
-      if (aiApi) return aiApi;
-      return null;
+
+      // 4. ChromeAI global (some Chromium builds)
+      const chromeAI = (window as unknown as { ChromeAI?: { languageModel?: unknown } }).ChromeAI?.languageModel;
+      if (hasPromptMethods(chromeAI)) return chromeAI;
+
+      // 5. Fallback to aiApi or savedRaw
+      return (
+        (window as unknown as { ai?: { languageModel?: unknown } }).ai?.languageModel ||
+        savedRaw ||
+        null
+      );
     };
 
     const bridge = {
