@@ -58,29 +58,31 @@ export function isChromeDesktop139OrNewer(): {
 export async function checkDeviceModelAvailability(): Promise<DeviceAvailabilityInfo> {
   // 1. Check Chrome Prompt API / window.LanguageModel provider
   if (typeof window !== 'undefined') {
-    // @ts-expect-error - Chrome Built-in AI Prompt API or LanguageModel provider
-    const lm = window.LanguageModel || window.ai?.languageModel || (window as unknown as { ChromeAI?: unknown }).ChromeAI;
+    const win = window as unknown as {
+      _rawLanguageModel?: Record<string, unknown>;
+      LanguageModel?: Record<string, unknown>;
+      ai?: { languageModel?: Record<string, unknown> };
+      ChromeAI?: Record<string, unknown>;
+    };
+    const lm =
+      win._rawLanguageModel ||
+      win.LanguageModel ||
+      win.ai?.languageModel ||
+      win.ChromeAI;
 
     if (lm) {
       try {
-        if (typeof lm.capabilities === 'function') {
-          const capabilities = await lm.capabilities();
-          if (capabilities?.available === 'readily' || capabilities?.available === 'available') {
-            return {
-              status: 'ready',
-              engineName: 'Chrome Gemini Nano (On-Device)',
-              details: 'Model is downloaded and ready for zero-latency local inference.',
-            };
-          } else if (capabilities?.available === 'after-download' || capabilities?.available === 'downloadable') {
-            return {
-              status: 'downloading',
-              engineName: 'Chrome Gemini Nano (On-Device)',
-              details: 'Device model download in progress via browser components.',
-            };
-          }
-        }
+        // 1. Prioritize official modern availability() API (Chrome 131+)
         if (typeof lm.availability === 'function') {
-          const avail = await lm.availability();
+          let avail;
+          try {
+            avail = await lm.availability();
+          } catch {
+            avail = await lm.availability({
+              expectedInputs: [{ type: 'text', languages: ['en'] }],
+              expectedOutputs: [{ type: 'text', languages: ['en'] }],
+            });
+          }
           if (avail === 'readily' || avail === 'available') {
             return {
               status: 'ready',
@@ -96,6 +98,24 @@ export async function checkDeviceModelAvailability(): Promise<DeviceAvailability
               status: 'downloading',
               engineName: 'Chrome Gemini Nano (On-Device)',
               details: 'Device model download required or in progress.',
+            };
+          }
+        }
+
+        // 2. Check legacy capabilities() only if availability() was not defined
+        if (typeof lm.capabilities === 'function') {
+          const capabilities = await lm.capabilities();
+          if (capabilities?.available === 'readily' || capabilities?.available === 'available') {
+            return {
+              status: 'ready',
+              engineName: 'Chrome Gemini Nano (On-Device)',
+              details: 'Model is downloaded and ready for zero-latency local inference.',
+            };
+          } else if (capabilities?.available === 'after-download' || capabilities?.available === 'downloadable') {
+            return {
+              status: 'downloading',
+              engineName: 'Chrome Gemini Nano (On-Device)',
+              details: 'Device model download in progress via browser components.',
             };
           }
         }
@@ -127,13 +147,18 @@ export async function checkDeviceModelAvailability(): Promise<DeviceAvailability
 export async function initializeOnDeviceModel(
   onProgress?: (progressValue: number) => void
 ): Promise<void> {
-  // 1. Direct Chrome Prompt API download monitor (Chrome 139+)
+  // 1. Direct Chrome Prompt API / window.ai download monitor (Chrome 139+)
   if (typeof window !== 'undefined') {
     // @ts-expect-error - Chrome Prompt API
     const aiApi = window.ai;
-    if (aiApi?.languageModel?.create) {
+    const lm =
+      aiApi?.languageModel ||
+      (window as unknown as { _rawLanguageModel?: { create: Function } })._rawLanguageModel ||
+      (window as unknown as { LanguageModel?: { create: Function } }).LanguageModel;
+
+    if (lm?.create) {
       try {
-        const session = await aiApi.languageModel.create({
+        const session = await lm.create({
           monitor(m: EventTarget) {
             m.addEventListener('downloadprogress', (e: Event) => {
               const pe = e as ProgressEvent;
@@ -151,7 +176,6 @@ export async function initializeOnDeviceModel(
         return;
       } catch (chromeErr) {
         console.warn('Chrome Prompt API initialization note:', chromeErr);
-        throw chromeErr;
       }
     }
   }
@@ -161,6 +185,12 @@ export async function initializeOnDeviceModel(
     try {
       const model = getGenerativeModel(aiService, {
         mode: InferenceMode.ONLY_ON_DEVICE,
+        onDeviceParams: {
+          createOptions: {
+            expectedInputs: [{ type: 'text', languages: ['en'] }],
+            expectedOutputs: [{ type: 'text', languages: ['en'] }],
+          },
+        },
       });
       if (typeof model.initializeDeviceModel === 'function') {
         await model.initializeDeviceModel((val: number) => {
@@ -171,7 +201,6 @@ export async function initializeOnDeviceModel(
       }
     } catch (err) {
       console.warn('Firebase AI Logic device model initialization note:', err);
-      throw err;
     }
   }
 }
@@ -317,6 +346,57 @@ export function parseCloudError(err: unknown): CloudErrorInfo {
   };
 }
 
+/**
+ * Validates on-device AI response to prevent false successes, stubs, and echoed inputs.
+ * Ensures genuine model inference occurred and strictly rejects echoed prompts or mock outputs.
+ */
+export function validateOnDeviceResponse(text: string, formattedPrompt: string): string {
+  const trimmed = text?.trim() ?? '';
+  if (!trimmed) {
+    throw new Error('On-device AI engine generated an empty response.');
+  }
+
+  const lower = trimmed.toLowerCase();
+  const lowerPrompt = formattedPrompt.trim().toLowerCase();
+
+  // 1. Detect known Chromium Prompt API stub / echo warning indicators
+  if (
+    lower.includes('echoing back the input') ||
+    lower.includes('model is not available in chromium') ||
+    lower.startsWith('echo:')
+  ) {
+    throw new Error(
+      'On-device AI engine is in stub/echo mode and cannot perform genuine inference.'
+    );
+  }
+
+  // 2. Detect exact echoed prompt (case-insensitive trim)
+  if (lower === lowerPrompt) {
+    throw new Error(
+      'On-device AI engine returned an uninitialized echo of the input prompt instead of generating a response.'
+    );
+  }
+
+  // 3. Detect if response is just the quoted prompt
+  if (lower === `"${lowerPrompt}"` || lower === `'${lowerPrompt}'`) {
+    throw new Error(
+      'On-device AI engine echoed the input prompt instead of generating a real response.'
+    );
+  }
+
+  // 4. Detect echoed conversational wrapper template
+  if (
+    lower.startsWith('here is the recent conversation context') ||
+    (lower.startsWith('user:') && lower.includes('assistant:'))
+  ) {
+    throw new Error(
+      'On-device AI engine echoed the conversation context prompt instead of generating a response.'
+    );
+  }
+
+  return trimmed;
+}
+
 // On-device direct inference executor (ONLY_ON_DEVICE - strictly zero cloud transmission)
 export async function executeOnDeviceInference(
   formattedPrompt: string,
@@ -339,6 +419,12 @@ export async function executeOnDeviceInference(
     try {
       const model = getGenerativeModel(aiService, {
         mode: InferenceMode.ONLY_ON_DEVICE,
+        onDeviceParams: {
+          createOptions: {
+            expectedInputs: [{ type: 'text', languages: ['en'] }],
+            expectedOutputs: [{ type: 'text', languages: ['en'] }],
+          },
+        },
       });
 
       // Call initializeDeviceModel after user interaction before generateContent
@@ -351,6 +437,7 @@ export async function executeOnDeviceInference(
 
       const result = await model.generateContent(formattedPrompt);
       const text = result.response.text();
+      const validatedText = validateOnDeviceResponse(text, formattedPrompt);
 
       // Read exact inference source from response metadata
       const rawSource = result.response.inferenceSource;
@@ -358,11 +445,20 @@ export async function executeOnDeviceInference(
         rawSource === InferenceSource.IN_CLOUD ? 'in_cloud' : 'on_device';
 
       return {
-        text,
+        text: validatedText,
         inferenceSource,
         modeUsed: 'private_local',
       };
     } catch (firebaseErr: unknown) {
+      // If validation explicitly detected an echo stub or mock, rethrow immediately
+      if (
+        firebaseErr instanceof Error &&
+        (firebaseErr.message.includes('stub/echo mode') ||
+          firebaseErr.message.includes('uninitialized echo') ||
+          firebaseErr.message.includes('echoed the input prompt'))
+      ) {
+        throw firebaseErr;
+      }
       console.warn('Firebase AI Logic on-device execution note:', firebaseErr);
       // Fall through to direct local Prompt API if Firebase AI throws in test/offline environment
     }
@@ -370,11 +466,21 @@ export async function executeOnDeviceInference(
 
   // 2. Direct Chrome Prompt API execution (for test runner / local environment fallback)
   if (typeof window !== 'undefined') {
-    // @ts-expect-error - Chrome Built-in AI Prompt API
-    const aiApi = window.ai || (window as unknown as { ChromeAI?: unknown }).ChromeAI;
-    if (aiApi?.languageModel) {
+    const win = window as unknown as {
+      _rawLanguageModel?: { create?: Function };
+      LanguageModel?: { create?: Function };
+      ai?: { languageModel?: { create?: Function } };
+      ChromeAI?: { languageModel?: { create?: Function } };
+    };
+    const lm =
+      win._rawLanguageModel ||
+      win.LanguageModel ||
+      win.ai?.languageModel ||
+      win.ChromeAI?.languageModel;
+
+    if (lm?.create) {
       try {
-        const session = await aiApi.languageModel.create({
+        const session = await lm.create({
           systemPrompt:
             'You are AIVARION, a helpful, private, local AI assistant. Keep responses clear, helpful, and concise.',
           monitor(m: EventTarget) {
@@ -388,12 +494,21 @@ export async function executeOnDeviceInference(
         });
         const responseText = await session.prompt(formattedPrompt);
         session.destroy?.();
+        const validatedText = validateOnDeviceResponse(responseText, formattedPrompt);
         return {
-          text: responseText,
+          text: validatedText,
           inferenceSource: 'on_device',
           modeUsed: 'private_local',
         };
       } catch (chromeErr) {
+        if (
+          chromeErr instanceof Error &&
+          (chromeErr.message.includes('stub/echo mode') ||
+            chromeErr.message.includes('uninitialized echo') ||
+            chromeErr.message.includes('echoed the input prompt'))
+        ) {
+          throw chromeErr;
+        }
         console.warn('Direct Chrome Prompt API attempt note:', chromeErr);
       }
     }
@@ -515,4 +630,5 @@ export async function executeCloudInference(
 export const aiExecutionEngine = {
   executeCloudInference,
   executeOnDeviceInference,
+  validateOnDeviceResponse,
 };

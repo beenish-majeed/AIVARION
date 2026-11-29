@@ -121,6 +121,12 @@ export const ChatView: React.FC<ChatViewProps> = ({
       setInitError(msg);
     } finally {
       setIsInitializingModel(false);
+      const finalCheck = await checkDeviceModelAvailability();
+      if (finalCheck.status === 'ready') {
+        setDeviceInfo(finalCheck);
+        setDownloadProgress(null);
+        setLocalUnavailableAlert(null);
+      }
     }
   };
 
@@ -146,6 +152,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
     checkDeviceModelAvailability().then((info) => {
       if (isMounted) {
         setDeviceInfo(info);
+        if (info.status === 'ready') {
+          setDownloadProgress(null);
+          setLocalUnavailableAlert(null);
+        }
       }
     });
 
@@ -202,9 +212,19 @@ export const ChatView: React.FC<ChatViewProps> = ({
       setIsLoading(true);
       try {
         const availability = await checkDeviceModelAvailability();
-        if (availability.status === 'downloading') {
+        setDeviceInfo(availability);
+        if (availability.status === 'ready') {
+          setDownloadProgress(null);
+          setLocalUnavailableAlert(null);
+        } else if (availability.status === 'downloading') {
           await initializeOnDeviceModel((prog) => setDownloadProgress(prog));
-        } else if (availability.status !== 'ready') {
+          const refreshed = await checkDeviceModelAvailability();
+          setDeviceInfo(refreshed);
+          if (refreshed.status === 'ready') {
+            setDownloadProgress(null);
+            setLocalUnavailableAlert(null);
+          }
+        } else {
           // Do NOT show a dead-end message: show reason & offer switch to Cloud mode
           setLocalUnavailableAlert({
             status: availability.status,
@@ -221,6 +241,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
           formattedPrompt,
           (prog) => setDownloadProgress(prog)
         );
+
+        setDownloadProgress(null);
 
         const assistantMsg: ChatMessage = {
           id: `msg_a_${Date.now()}`,

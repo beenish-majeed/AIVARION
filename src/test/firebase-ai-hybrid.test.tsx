@@ -4,6 +4,7 @@ import {
   executeCloudInference,
   executeHybridInference,
   initializeOnDeviceModel,
+  validateOnDeviceResponse,
   isChromeDesktop139OrNewer,
   checkDeviceModelAvailability,
   formatConversationContext,
@@ -148,6 +149,42 @@ describe('Firebase AI Logic Hybrid Inference & Chrome Desktop 139+ Tests', () =>
       await expect(executeOnDeviceInference('Private secret query')).rejects.toThrow(
         /No cloud fallback is permitted in Private Local mode|Private Local mode will never route data to the cloud/i
       );
+    });
+
+    it('rejects echoed input and stub warnings as false successes', async () => {
+      // Validate direct function behavior
+      expect(() => validateOnDeviceResponse('hi', 'hi')).toThrow(
+        /uninitialized echo/i
+      );
+      expect(() =>
+        validateOnDeviceResponse(
+          'On-device model is not available in Chromium, this API is just echoing back the input: hi',
+          'hi'
+        )
+      ).toThrow(/stub\/echo mode/i);
+      expect(() => validateOnDeviceResponse('   ', 'Explain gravity')).toThrow(
+        /empty response/i
+      );
+
+      // Validate rejection through executeOnDeviceInference pipeline
+      // @ts-expect-error - Mock Chrome AI returning echo
+      window.ai = {
+        languageModel: {
+          capabilities: vi.fn().mockResolvedValue({ available: 'readily' }),
+          create: vi.fn().mockResolvedValue({
+            prompt: vi.fn().mockResolvedValue('hi'),
+            destroy: vi.fn(),
+          }),
+        },
+      };
+
+      await expect(executeOnDeviceInference('hi')).rejects.toThrow(
+        /uninitialized echo/i
+      );
+
+      // Clean up
+      // @ts-expect-error - Clean up
+      delete window.ai;
     });
   });
 

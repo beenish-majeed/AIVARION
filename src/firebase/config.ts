@@ -52,15 +52,15 @@ if (typeof window !== 'undefined') {
     }
 
     const getNativePromptAPI = () => {
-      // @ts-expect-error - Chrome Built-in AI Prompt API
-      const aiApi = window.ai?.languageModel;
-      if (aiApi) return aiApi;
       const savedRaw = (window as unknown as { _rawLanguageModel?: unknown })._rawLanguageModel;
       if (savedRaw) return savedRaw;
       const currentLM = (window as unknown as { LanguageModel?: unknown }).LanguageModel;
       if (currentLM && !(currentLM as { __isAivarionBridge?: boolean }).__isAivarionBridge) {
         return currentLM;
       }
+      // @ts-expect-error - Chrome Built-in AI Prompt API fallback
+      const aiApi = window.ai?.languageModel;
+      if (aiApi) return aiApi;
       return null;
     };
 
@@ -73,7 +73,15 @@ if (typeof window !== 'undefined') {
           const nativeLM = getNativePromptAPI();
           if (nativeLM) {
             if (typeof nativeLM.availability === 'function') {
-              const avail = await nativeLM.availability(options);
+              // Try direct availability first without multimodal restrictions.
+              // Chrome Gemini Nano on Desktop is text-only; passing { expectedInputs: [{ type: 'image' }] }
+              // will cause Chrome to reject availability as 'unavailable'.
+              let avail;
+              try {
+                avail = await nativeLM.availability();
+              } catch {
+                avail = await nativeLM.availability(options);
+              }
               if (avail === 'readily' || avail === 'available') return 'available';
               if (avail === 'after-download' || avail === 'downloadable') return 'downloadable';
               if (avail === 'downloading') return 'downloading';
@@ -96,12 +104,12 @@ if (typeof window !== 'undefined') {
       // 2. capabilities for direct callers
       capabilities: async (options?: Record<string, unknown>) => {
         const nativeLM = getNativePromptAPI();
-        if (nativeLM && typeof nativeLM.capabilities === 'function') {
-          return nativeLM.capabilities(options);
-        }
         if (nativeLM && typeof nativeLM.availability === 'function') {
           const avail = await nativeLM.availability(options);
           return { available: avail };
+        }
+        if (nativeLM && typeof nativeLM.capabilities === 'function') {
+          return nativeLM.capabilities(options);
         }
         return { available: 'unavailable' };
       },
@@ -112,7 +120,19 @@ if (typeof window !== 'undefined') {
         if (!nativeLM || typeof nativeLM.create !== 'function') {
           throw new Error('Chrome Prompt API is not available on this device.');
         }
-        const session = await nativeLM.create(options);
+        let session;
+        try {
+          session = await nativeLM.create(options);
+        } catch {
+          // If native Chrome Prompt API rejects SDK-specific properties (e.g. expectedInputs), retry with standard options
+          const cleanOpts: Record<string, unknown> = {};
+          if (options?.monitor) cleanOpts.monitor = options.monitor;
+          if (options?.signal) cleanOpts.signal = options.signal;
+          if (options?.systemPrompt) cleanOpts.systemPrompt = options.systemPrompt;
+          if (options?.temperature !== undefined) cleanOpts.temperature = options.temperature;
+          if (options?.topK !== undefined) cleanOpts.topK = options.topK;
+          session = await nativeLM.create(cleanOpts);
+        }
         return {
           ...session,
           // Adapts @firebase/ai format (array of { role, content }) or string to native prompt
@@ -150,9 +170,15 @@ if (typeof window !== 'undefined') {
             }
 
             try {
-              return await session.prompt(promptText, promptOptions);
+              if (promptOptions !== undefined) {
+                return await session.prompt(promptText, promptOptions);
+              }
+              return await session.prompt(promptText);
             } catch {
-              return await session.prompt(contents, promptOptions);
+              if (promptOptions !== undefined) {
+                return await session.prompt(contents, promptOptions);
+              }
+              return await session.prompt(contents);
             }
           },
           destroy: () => session.destroy?.(),
