@@ -292,7 +292,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                   </div>
                   <h3 className="text-lg sm:text-xl font-bold text-zinc-900 dark:text-white mb-2 font-display">Offline Personal Notes</h3>
                   <p className="text-zinc-600 dark:text-zinc-400 text-sm leading-relaxed mb-6">
-                    Encrypted notebook saved locally in your browser. Stays private on your machine without cloud sync.
+                    Private notebook saved locally in your browser. Stays private on your machine without cloud sync.
                   </p>
                   <div className="p-4 rounded-xl bg-white dark:bg-black/45 border border-zinc-200 dark:border-zinc-800/80 font-mono text-[11px] text-zinc-600 dark:text-zinc-400 flex items-center justify-between mb-6 shadow-inner">
                     <span>Index: notes (title, tags, content)</span>
@@ -302,7 +302,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 <div className="pt-4 border-t border-zinc-200/80 dark:border-zinc-800/70 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
                   <span className="flex items-center gap-2">
                     <Database className="w-3.5 h-3.5 text-[#FF2DA8]" />
-                    <span>Encrypted browser storage</span>
+                    <span>Private browser storage</span>
                   </span>
                   <span className="font-mono text-zinc-500">Zero Cloud Sync</span>
                 </div>

@@ -92,9 +92,12 @@ export const NotesView: React.FC = () => {
       <div className="w-72 bg-zinc-50 dark:bg-[#121214] border-r border-zinc-200 dark:border-zinc-800 flex flex-col shrink-0 transition-colors">
         <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 space-y-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <FileText className="w-4 h-4 text-[#FF2DA8]" />
-              <h2 className="text-sm font-bold text-zinc-900 dark:text-white font-display">Personal Notes</h2>
+            <div>
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-[#FF2DA8]" />
+                <h2 className="text-sm font-bold text-zinc-900 dark:text-white font-display">Personal Notes</h2>
+              </div>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">Saved only on this device.</p>
             </div>
             <button
               onClick={handleCreateNewNote}
@@ -148,7 +151,7 @@ export const NotesView: React.FC = () => {
 
           {filteredNotes.length === 0 && (
             <div className="p-6 text-center text-xs text-zinc-500">
-              No notes found. Click + to create your first note.
+              No notes yet. Create your first note.
             </div>
           )}
         </div>
@@ -204,14 +207,6 @@ export const NotesView: React.FC = () => {
               </div>
             </div>
 
-            {/* Privacy Warning Header Banner */}
-            <div className="px-6 py-2.5 bg-zinc-900/60 border-b border-zinc-800/60 flex items-center gap-2 text-xs text-zinc-400">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span>
-                Note: Free-text notes remain stored on your physical machine. Never copy sensitive credentials into unencrypted prompts.
-              </span>
-            </div>
-
             {/* Content Textarea */}
             <div className="flex-1 p-6 overflow-y-auto">
               <textarea
@@ -220,8 +215,8 @@ export const NotesView: React.FC = () => {
                   setContentInput(e.target.value);
                   setIsSaved(false);
                 }}
-                placeholder="Write confidential thoughts, research notes, or Python code snippets here..."
-                className="w-full h-full bg-transparent text-sm text-zinc-200 placeholder-zinc-600 focus:outline-none resize-none leading-relaxed selection:bg-[#FF2DA8] selection:text-white"
+                placeholder="Write thoughts, research notes, or code snippets here..."
+                className="w-full h-full bg-transparent text-sm text-zinc-900 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-600 focus:outline-none resize-none leading-relaxed selection:bg-[#FF2DA8] selection:text-white"
               />
             </div>
           </>
