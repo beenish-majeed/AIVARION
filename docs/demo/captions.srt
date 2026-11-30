@@ -1,0 +1,77 @@
+1
+00:00:00,000 --> 00:00:12,000
+What do you do when your AI stops working
+because the internet went out?
+
+2
+00:00:12,000 --> 00:00:18,500
+For many people, this isn't rare.
+I live where the internet often goes down.
+
+3
+00:00:18,500 --> 00:00:25,000
+When it does, my study tools and my AI assistant stop.
+I wanted something that keeps working.
+
+4
+00:00:25,000 --> 00:00:30,500
+This is AIVARION. It's a private AI workspace
+that works offline, and it asks before anything leaves your device.
+
+5
+00:00:30,500 --> 00:00:35,000
+Let me show you.
+
+6
+00:00:35,000 --> 00:00:47,000
+The internet is now off. I ask a question.
+The answer comes from the model on this device, and the label says so.
+
+7
+00:00:47,000 --> 00:01:00,000
+Nothing was sent.
+
+8
+00:01:00,000 --> 00:01:12,500
+I type any topic, and the quiz follows it.
+The model writes the question,
+
+9
+00:01:12,500 --> 00:01:25,000
+but the app grades my answer with plain code,
+not with the model.
+
+10
+00:01:25,000 --> 00:01:40,000
+My notes are saved only on this device,
+and they're still here after a reload, with no connection.
+
+11
+00:01:40,000 --> 00:02:00,000
+In Cloud mode, the app shows me exactly what it will send.
+Nothing goes out until I approve.
+
+12
+00:02:00,000 --> 00:02:20,000
+I approve, and the answer comes back
+with the source shown.
+
+13
+00:02:20,000 --> 00:02:32,500
+The plan needs two approvals:
+one before sending, and one before saving.
+
+14
+00:02:32,500 --> 00:02:45,000
+The task appears in my account,
+and only my account can read it.
+
+15
+00:02:45,000 --> 00:02:51,500
+AIVARION runs the private part on the device,
+sends only what I approve, and is open source.
+
+16
+00:02:51,500 --> 00:02:58,000
+If a device can't run the on-device model,
+the app says so instead of faking an answer. Thank you.
