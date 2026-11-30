@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { LandingPage } from './components/landing/LandingPage';
 import { AppShell } from './components/app/AppShell';
-import { LiquidTransition } from './components/layout/LiquidTransition';
 import { ThemeProvider } from './context/ThemeContext';
 
 export const App: React.FC = () => {
@@ -47,7 +46,6 @@ export const App: React.FC = () => {
 
   return (
     <ThemeProvider>
-      <LiquidTransition currentPath={currentPath} />
       {currentPath === '/app' ? (
         <AppShell onNavigateHome={() => navigateTo('/')} />
       ) : (
