@@ -427,7 +427,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
 
         {/* Section: Call to Action */}
         <section className="py-28 sm:py-36 lg:py-40 px-4 sm:px-6 lg:px-8 border-t border-zinc-200/80 dark:border-zinc-900 bg-gradient-to-b from-zinc-50 via-pink-50/25 to-white dark:from-[#0B0B0B] dark:via-[#140610] dark:to-[#0B0B0B] relative overflow-hidden transition-colors duration-300">
-          <div className="max-w-4xl mx-auto text-center relative z-10 space-y-6 sm:space-y-8 glass-surface p-10 sm:p-16 lg:p-20 rounded-3xl border border-zinc-200/90 dark:border-zinc-800/80 shadow-[0_0_60px_rgba(255,45,168,0.08)] dark:shadow-[0_0_60px_rgba(255,45,168,0.12)]">
+          <div className="max-w-4xl mx-auto text-center relative z-10 space-y-6 sm:space-y-8 p-10 sm:p-16 lg:p-20 rounded-3xl bg-white/65 dark:bg-[#101014]/45 border border-zinc-200/80 dark:border-white/10 backdrop-blur-[8px] shadow-[0_0_60px_rgba(255,45,168,0.08)] dark:shadow-[0_0_60px_rgba(255,45,168,0.12)]">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-700 dark:text-zinc-300 font-medium shadow-sm">
               <span className="w-1.5 h-1.5 rounded-full bg-[#D4FF3F] glow-chartreuse-sm" />
               <span>Ready for Immediate Offline Use</span>
@@ -436,16 +436,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               Ready to <span className="kinetic-gradient-text">Own Your Intelligence?</span>
             </h2>
             <p className="text-zinc-600 dark:text-zinc-300 text-base sm:text-lg max-w-lg mx-auto leading-relaxed">
-              Launch your private local AI workspace right now. Works offline, leaves zero trace, and never leaks your thoughts.
+              Private AI that works offline and only sends what you approve.
             </p>
             <div className="pt-4 sm:pt-5">
               <MagneticButton
                 href="/app"
                 onClick={handleTryClick}
-                className="inline-flex items-center gap-3 px-8 py-3.5 sm:px-9 sm:py-4 rounded-full text-base sm:text-lg font-semibold text-white bg-[#FF2DA8] hover:bg-[#E02094] transition-all duration-300 shadow-xl shadow-[#FF2DA8]/30 hover:shadow-[#FF2DA8]/50 hover:-translate-y-0.5 active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-[#FF2DA8]"
+                className="inline-flex items-center justify-center h-[36px] px-4 rounded-full text-[14px] font-semibold text-white bg-[#FF2DA8] hover:bg-[#E02094] border border-[#F4C2C2] transition-all duration-300 shadow-md shadow-[#FF2DA8]/25 hover:shadow-[#FF2DA8]/40 hover:-translate-y-0.5 active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-[#FF2DA8]"
               >
-                <span>Launch AIVARION Workspace</span>
-                <ArrowRight className="w-5 h-5" />
+                <span>Irvine Workspace</span>
               </MagneticButton>
             </div>
           </div>
