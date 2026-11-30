@@ -425,26 +425,42 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
           </div>
         </section>
 
-        {/* Section: Call to Action */}
-        <section className="py-28 sm:py-36 lg:py-40 px-4 sm:px-6 lg:px-8 border-t border-zinc-200/80 dark:border-zinc-900 bg-gradient-to-b from-zinc-50 via-pink-50/25 to-white dark:from-[#0B0B0B] dark:via-[#140610] dark:to-[#0B0B0B] relative overflow-hidden transition-colors duration-300">
-          <div className="max-w-4xl mx-auto text-center relative z-10 space-y-6 sm:space-y-8 p-10 sm:p-16 lg:p-20 rounded-3xl bg-white/65 dark:bg-[#101014]/45 border border-zinc-200/80 dark:border-white/10 backdrop-blur-[8px] shadow-[0_0_60px_rgba(255,45,168,0.08)] dark:shadow-[0_0_60px_rgba(255,45,168,0.12)]">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-700 dark:text-zinc-300 font-medium shadow-sm">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#D4FF3F] glow-chartreuse-sm" />
+        {/* Section: Closing Statement / Call to Action */}
+        <section className="py-16 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8 border-t border-zinc-200/80 dark:border-zinc-900 bg-gradient-to-b from-zinc-50/50 via-pink-50/15 to-white dark:from-[#0B0B0B] dark:via-[#120610] dark:to-[#0B0B0B] relative overflow-hidden transition-colors duration-300">
+          {/* Subtle Ambient Glow */}
+          <div
+            aria-hidden="true"
+            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] sm:w-[520px] h-[160px] sm:h-[220px] bg-gradient-to-tr from-[#FF2DA8]/12 via-[#FF2DA8]/6 to-transparent rounded-full blur-3xl pointer-events-none -z-10"
+          />
+
+          <div className="relative z-10 max-w-2xl mx-auto text-center space-y-5 sm:space-y-6 p-8 sm:p-10 lg:p-12 rounded-3xl bg-white/70 dark:bg-[#121216]/55 border border-zinc-200/80 dark:border-white/10 backdrop-blur-xl shadow-[0_8px_32px_rgba(0,0,0,0.04),0_0_40px_rgba(255,45,168,0.05)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.35),0_0_50px_rgba(255,45,168,0.07)]">
+            {/* Top Specular Edge Highlight */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white/50 dark:via-white/20 to-transparent pointer-events-none"
+            />
+
+            {/* Offline Badge */}
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 dark:bg-zinc-900/80 border border-zinc-200/80 dark:border-zinc-800 text-[11px] sm:text-xs text-zinc-700 dark:text-zinc-300 font-medium shadow-sm">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#D4FF3F] shadow-[0_0_8px_#D4FF3F]" />
               <span>Ready for Immediate Offline Use</span>
             </div>
-            <h2 className="text-3xl sm:text-5xl lg:text-6xl font-bold text-zinc-900 dark:text-white font-display tracking-tight leading-tight">
-              Ready to <span className="kinetic-gradient-text">Own Your Intelligence?</span>
-            </h2>
-            <p className="text-zinc-600 dark:text-zinc-300 text-base sm:text-lg max-w-lg mx-auto leading-relaxed">
+
+            {/* Core Message */}
+            <p className="text-lg sm:text-xl md:text-2xl font-medium text-zinc-900 dark:text-zinc-100 max-w-lg mx-auto leading-relaxed tracking-tight font-display">
               Private AI that works offline and only sends what you approve.
             </p>
-            <div className="pt-4 sm:pt-5">
+
+            {/* Glassy Neumorphic Action Button */}
+            <div className="pt-2 sm:pt-3">
               <MagneticButton
                 href="/app"
                 onClick={handleTryClick}
-                className="inline-flex items-center justify-center h-[36px] px-4 rounded-full text-[14px] font-semibold text-white bg-[#FF2DA8] hover:bg-[#E02094] border border-[#F4C2C2] transition-all duration-300 shadow-md shadow-[#FF2DA8]/25 hover:shadow-[#FF2DA8]/40 hover:-translate-y-0.5 active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-[#FF2DA8]"
+                className="group relative inline-flex items-center justify-center gap-2.5 h-11 sm:h-12 px-7 rounded-full text-sm sm:text-[15px] font-semibold text-white tracking-wide transition-all duration-300 select-none bg-gradient-to-b from-[#FF2DA8]/90 via-[#FF2DA8]/80 to-[#E02094]/85 hover:from-[#FF2DA8] hover:via-[#FF2DA8]/90 hover:to-[#E02094] backdrop-blur-md border border-white/30 dark:border-white/25 shadow-[0_4px_20px_rgba(255,45,168,0.25),inset_0_1px_1.5px_rgba(255,255,255,0.45),inset_0_-1px_2px_rgba(0,0,0,0.2)] hover:shadow-[0_6px_28px_rgba(255,45,168,0.4),inset_0_1px_2px_rgba(255,255,255,0.6),inset_0_-1px_2px_rgba(0,0,0,0.25)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-[#FF2DA8] focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-[#0B0B0B]"
+                aria-label="Irvine Workspace"
               >
-                <span>Irvine Workspace</span>
+                <span className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]">Irvine Workspace</span>
+                <ArrowRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]" />
               </MagneticButton>
             </div>
           </div>
