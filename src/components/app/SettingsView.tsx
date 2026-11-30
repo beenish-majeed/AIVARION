@@ -103,8 +103,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             >
               <div className="flex items-center justify-between mb-3">
                 <Lock className="w-4 h-4 text-[#FF2DA8]" />
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
-                  ONLY_ON_DEVICE
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+                  On device
                 </span>
               </div>
               <div className="font-bold text-sm text-zinc-900 dark:text-white mb-1">Private Local</div>
@@ -124,8 +124,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             >
               <div className="flex items-center justify-between mb-3">
                 <Shield className="w-4 h-4 text-[#D4FF3F]" />
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
-                  PREFER_ON_DEVICE
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+                  Hybrid
                 </span>
               </div>
               <div className="font-bold text-sm text-zinc-900 dark:text-white mb-1">Hybrid Auto</div>
@@ -145,8 +145,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             >
               <div className="flex items-center justify-between mb-3">
                 <DownloadCloud className="w-4 h-4 text-zinc-400" />
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
-                  ONLY_IN_CLOUD
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+                  Cloud
                 </span>
               </div>
               <div className="font-bold text-sm text-zinc-900 dark:text-white mb-1">Guarded Cloud</div>

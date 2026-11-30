@@ -374,10 +374,10 @@ export const AppShell: React.FC<AppShellProps> = ({
               {activeTab === 'plan' && 'Guarded 7-Day Cloud Plan'}
               {activeTab === 'settings' && 'Workspace & Privacy Settings'}
             </h2>
-            <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
-              {currentMode === 'private_local' && 'ONLY_ON_DEVICE'}
-              {currentMode === 'hybrid_auto' && 'PREFER_ON_DEVICE'}
-              {currentMode === 'cloud' && 'ONLY_IN_CLOUD'}
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
+              {currentMode === 'private_local' && 'On device'}
+              {currentMode === 'hybrid_auto' && 'Hybrid'}
+              {currentMode === 'cloud' && 'Cloud'}
             </span>
           </div>
 
