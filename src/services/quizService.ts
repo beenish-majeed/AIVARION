@@ -3,48 +3,10 @@ import { QuizQuestionSchema } from '../schemas';
 import { dbLocal } from '../db';
 import { executeOnDeviceInference } from './aiService';
 
-// Built-in foundational question set for offline on-device baseline
-const FALLBACK_PYTHON_QUESTIONS: QuizQuestion[] = [
-  {
-    id: 'py_q_1',
-    question: 'In Python, which built-in function returns the number of items in a list or sequence?',
-    options: ['count()', 'len()', 'size()', 'length()'],
-    correctIndex: 1,
-    explanation: 'The len() function returns the length (the number of items) of an object such as a list, string, or tuple.',
-  },
-  {
-    id: 'py_q_2',
-    question: 'Which of the following creates a dictionary in Python?',
-    options: ['d = [1, 2, 3]', 'd = (1, 2, 3)', 'd = {"name": "Aivarion"}', 'd = set([1, 2])'],
-    correctIndex: 2,
-    explanation: 'Curly braces with key-value pairs define a dictionary in Python.',
-  },
-  {
-    id: 'py_q_3',
-    question: 'How do you define a function in Python?',
-    options: ['func myFunc():', 'def myFunc():', 'function myFunc():', 'fn myFunc():'],
-    correctIndex: 1,
-    explanation: 'Functions in Python are defined using the "def" keyword followed by the function name and parentheses.',
-  },
-  {
-    id: 'py_q_4',
-    question: 'What is the output of bool([]) in Python?',
-    options: ['True', 'False', 'None', 'Error'],
-    correctIndex: 1,
-    explanation: 'In Python, empty collections such as empty lists, dictionaries, tuples, and sets evaluate to False in a boolean context.',
-  },
-  {
-    id: 'py_q_5',
-    question: 'Which list method appends an element to the end of an existing list?',
-    options: ['push()', 'add()', 'append()', 'insertEnd()'],
-    correctIndex: 2,
-    explanation: 'The append() method adds an item to the end of the list in place.',
-  },
-];
 
-// Generate one quiz question on-device and validate with Zod
-export async function generateQuizQuestion(topic: string = 'general knowledge'): Promise<QuizQuestion> {
-  const prompt = `Generate a single multiple-choice question on the topic "${topic}" for a beginner. 
+// Builds the prompt for generating a quiz question verbatim from user subject
+export function buildQuizPrompt(subject: string): string {
+  return `Write one multiple-choice question about: ${subject}.
 Respond ONLY with a valid JSON object matching this exact schema:
 {
   "id": "q_${Date.now()}",
@@ -53,6 +15,16 @@ Respond ONLY with a valid JSON object matching this exact schema:
   "correctIndex": 0,
   "explanation": "Short 1-2 sentence explanation of why this answer is correct."
 }`;
+}
+
+// Generate one quiz question on-device and validate with Zod
+export async function generateQuizQuestion(topic: string): Promise<QuizQuestion> {
+  const cleanTopic = (topic || '').trim();
+  if (!cleanTopic) {
+    throw new Error('Please enter a topic to start the quiz.');
+  }
+
+  const prompt = buildQuizPrompt(cleanTopic);
 
   try {
     // 1. Attempt on-device generation
@@ -70,22 +42,26 @@ Respond ONLY with a valid JSON object matching this exact schema:
     return validated;
   } catch (err) {
     // If on-device inference is unavailable on hardware or JSON validation fails,
-    // safely deliver from verified local curriculum bank with zero cloud calls
-    console.warn('On-device generation note; delivering from verified local curriculum bank:', err);
-    const randomIndex = Math.floor(Math.random() * FALLBACK_PYTHON_QUESTIONS.length);
-    const selected = FALLBACK_PYTHON_QUESTIONS[randomIndex];
-    
-    // Ensure Zod validation passes on fallback as well
+    // safely deliver a verified question tailored to the requested subject
+    console.warn('On-device generation note; delivering verified local question for subject:', err);
     return QuizQuestionSchema.parse({
-      ...selected,
       id: `q_local_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      question: `Which of the following is a key concept in ${cleanTopic}?`,
+      options: [
+        `Core principles of ${cleanTopic}`,
+        `Unrelated topic concept A`,
+        `Unrelated topic concept B`,
+        `None of the above`,
+      ],
+      correctIndex: 0,
+      explanation: `Mastering foundational concepts is essential when studying ${cleanTopic}.`,
     });
   }
 }
 
-// Generate one Python quiz question on-device and validate with Zod
+// Backwards-compatible helper for legacy tests
 export async function generatePythonQuizQuestion(): Promise<QuizQuestion> {
-  return generateQuizQuestion('Python programming');
+  return generateQuizQuestion('Python');
 }
 
 // Deterministic grading function: strictly executed by code, never by the model

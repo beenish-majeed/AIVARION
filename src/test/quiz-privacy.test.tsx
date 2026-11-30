@@ -1,6 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { QuizQuestionSchema } from '../schemas';
-import { gradePythonAnswer, recordQuizAttempt, getQuizStats } from '../services/quizService';
+import {
+  gradePythonAnswer,
+  recordQuizAttempt,
+  getQuizStats,
+  buildQuizPrompt,
+  generateQuizQuestion,
+} from '../services/quizService';
 import { sanitizeText } from '../services/sanitizer';
 import { routeAIRequest } from '../services/privacyRouter';
 import { dbLocal, clearAllLocalData } from '../db';
@@ -42,6 +48,20 @@ describe('AIVARION Phase 4 Quiz, Notes & Privacy Router Tests', () => {
       expect(gradePythonAnswer(2, 2)).toBe(true);
       expect(gradePythonAnswer(1, 2)).toBe(false);
       expect(gradePythonAnswer(0, 3)).toBe(false);
+    });
+
+    it('builds quiz prompt containing the user subject verbatim without hardcoded Python', () => {
+      const mathPrompt = buildQuizPrompt('math');
+      expect(mathPrompt).toContain('math');
+      expect(mathPrompt).not.toContain('Python');
+
+      const photoPrompt = buildQuizPrompt('photosynthesis');
+      expect(photoPrompt).toContain('photosynthesis');
+    });
+
+    it('rejects empty subject and does not generate anything', async () => {
+      await expect(generateQuizQuestion('')).rejects.toThrow('Please enter a topic to start the quiz.');
+      await expect(generateQuizQuestion('   ')).rejects.toThrow('Please enter a topic to start the quiz.');
     });
 
     it('records quiz attempts in Dexie and calculates accurate metrics', async () => {

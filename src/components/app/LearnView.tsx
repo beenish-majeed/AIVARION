@@ -17,6 +17,7 @@ import {
 
 export const LearnView: React.FC = () => {
   const [topic, setTopic] = useState('');
+  const [topicError, setTopicError] = useState<string | null>(null);
   const [quizStarted, setQuizStarted] = useState(false);
   const [currentQuestion, setCurrentQuestion] = useState<QuizQuestion | null>(null);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
@@ -46,6 +47,11 @@ export const LearnView: React.FC = () => {
   }, []);
 
   const loadNewQuestion = async (selectedTopic: string) => {
+    const cleanTopic = selectedTopic.trim();
+    if (!cleanTopic) {
+      setTopicError('Please enter a topic to start the quiz.');
+      return;
+    }
     setIsLoading(true);
     setLoadError(null);
     setSelectedOption(null);
@@ -53,7 +59,7 @@ export const LearnView: React.FC = () => {
     setCurrentAttempt(null);
 
     try {
-      const q = await generateQuizQuestion(selectedTopic.trim() || 'general knowledge');
+      const q = await generateQuizQuestion(cleanTopic);
       setCurrentQuestion(q);
     } catch {
       setLoadError('Failed to generate quiz question. Please click retry.');
@@ -63,9 +69,14 @@ export const LearnView: React.FC = () => {
   };
 
   const handleStartQuiz = () => {
-    if (!topic.trim()) return;
+    const cleanTopic = topic.trim();
+    if (!cleanTopic) {
+      setTopicError('Please enter a topic to start the quiz.');
+      return;
+    }
+    setTopicError(null);
     setQuizStarted(true);
-    loadNewQuestion(topic);
+    loadNewQuestion(cleanTopic);
   };
 
   const handleSelectOption = async (idx: number) => {
@@ -122,19 +133,27 @@ export const LearnView: React.FC = () => {
                 id="quiz-topic-input"
                 type="text"
                 value={topic}
-                onChange={(e) => setTopic(e.target.value)}
+                onChange={(e) => {
+                  setTopic(e.target.value);
+                  if (topicError) setTopicError(null);
+                }}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && topic.trim()) {
+                  if (e.key === 'Enter') {
                     handleStartQuiz();
                   }
                 }}
                 placeholder="e.g. photosynthesis, Python loops, fractions"
                 className="w-full bg-zinc-50 dark:bg-[#18181B] text-zinc-900 dark:text-white placeholder-zinc-400 rounded-xl px-4 py-3 text-sm border border-zinc-200 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-[#FF2DA8]"
               />
+              {topicError && (
+                <p className="text-xs text-red-500 font-medium" role="alert">
+                  {topicError}
+                </p>
+              )}
             </div>
             <button
               onClick={handleStartQuiz}
-              disabled={!topic.trim() || isLoading}
+              disabled={isLoading}
               className="w-full py-3 rounded-full bg-[#FF2DA8] hover:bg-[#E02094] disabled:opacity-40 text-white font-semibold text-sm transition-all shadow-md shadow-[#FF2DA8]/20"
             >
               Start
