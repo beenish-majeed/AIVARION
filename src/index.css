@@ -226,12 +226,21 @@ html.light .glass-badge {
 }
 
 .kinetic-gradient-text {
-  background: linear-gradient(90deg, #FFFFFF 0%, #F4F4F5 20%, #FF2DA8 50%, #F4F4F5 80%, #FFFFFF 100%);
+  background: linear-gradient(90deg, #FFFFFF 0%, #F4F4F5 25%, #FF2DA8 50%, #F4F4F5 75%, #FFFFFF 100%);
   background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   animation: textShimmer 7s ease-in-out infinite;
+  display: inline-block;
+}
+
+html.light .kinetic-gradient-text {
+  background: linear-gradient(90deg, #18181B 0%, #3F3F46 25%, #FF2DA8 50%, #3F3F46 75%, #18181B 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 @keyframes marqueeScroll {
