@@ -63,22 +63,31 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath = '/', onNavigate })
           {/* Desktop Navigation Links (Visible >= 900px) */}
           <nav aria-label="Main Navigation" className="hidden min-[900px]:flex items-center gap-5 lg:gap-8 text-sm font-medium text-zinc-600 dark:text-zinc-300">
             <a
-              href="#features"
+              href="/#features"
+              target="_blank"
+              rel="noopener noreferrer"
               className="hover:text-zinc-900 dark:hover:text-white transition-colors py-1 focus:outline-none focus:ring-1 focus:ring-[#FF2DA8] rounded"
             >
-              Capabilities
+              <span>Capabilities</span>
+              <span className="sr-only"> (opens in a new tab)</span>
             </a>
             <a
-              href="#how-it-works"
+              href="/#how-it-works"
+              target="_blank"
+              rel="noopener noreferrer"
               className="hover:text-zinc-900 dark:hover:text-white transition-colors py-1 focus:outline-none focus:ring-1 focus:ring-[#FF2DA8] rounded"
             >
-              How It Works
+              <span>How It Works</span>
+              <span className="sr-only"> (opens in a new tab)</span>
             </a>
             <a
-              href="#modes"
+              href="/#modes"
+              target="_blank"
+              rel="noopener noreferrer"
               className="hover:text-zinc-900 dark:hover:text-white transition-colors py-1 focus:outline-none focus:ring-1 focus:ring-[#FF2DA8] rounded"
             >
-              Inference Modes
+              <span>Inference Modes</span>
+              <span className="sr-only"> (opens in a new tab)</span>
             </a>
           </nav>
 
@@ -134,25 +143,34 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath = '/', onNavigate })
           className="min-[900px]:hidden px-4 pt-3 pb-5 bg-white/95 dark:bg-[#0B0B0B]/95 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800 flex flex-col gap-3 shadow-lg"
         >
           <a
-            href="#features"
-            onClick={(e) => handleNavClick(e, '#features')}
+            href="/#features"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setIsMenuOpen(false)}
             className="px-3 py-2 rounded-md text-base font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors focus:outline-none focus:ring-1 focus:ring-[#FF2DA8]"
           >
-            Capabilities
+            <span>Capabilities</span>
+            <span className="sr-only"> (opens in a new tab)</span>
           </a>
           <a
-            href="#how-it-works"
-            onClick={(e) => handleNavClick(e, '#how-it-works')}
+            href="/#how-it-works"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setIsMenuOpen(false)}
             className="px-3 py-2 rounded-md text-base font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors focus:outline-none focus:ring-1 focus:ring-[#FF2DA8]"
           >
-            How It Works
+            <span>How It Works</span>
+            <span className="sr-only"> (opens in a new tab)</span>
           </a>
           <a
-            href="#modes"
-            onClick={(e) => handleNavClick(e, '#modes')}
+            href="/#modes"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setIsMenuOpen(false)}
             className="px-3 py-2 rounded-md text-base font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors focus:outline-none focus:ring-1 focus:ring-[#FF2DA8]"
           >
-            Inference Modes
+            <span>Inference Modes</span>
+            <span className="sr-only"> (opens in a new tab)</span>
           </a>
         </nav>
       )}
