@@ -69,12 +69,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath = '/', onNavigate })
           </a>
         </nav>
 
-        {/* Right Actions: Theme Toggle + Badge + Try CTA */}
+        {/* Right Actions: Theme Toggle + Try CTA */}
         <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
-          <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-600 dark:text-zinc-400">
-            <span className="w-2 h-2 rounded-full bg-[#D4FF3F] animate-pulse glow-chartreuse-sm" />
-            <span>Local AI Ready</span>
-          </div>
 
           {/* Theme Toggle Button */}
           <button
