@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, ShieldCheck, Sun, Moon } from 'lucide-react';
+import { ArrowRight, Sun, Moon } from 'lucide-react';
 import iconImg from '../../assets/aivarion-icon.png';
 import { useTheme } from '../../context/ThemeContext';
 
@@ -54,13 +54,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath = '/', onNavigate })
           >
             How It Works
           </a>
-          <a
-            href="#privacy"
-            className="hover:text-zinc-900 dark:hover:text-white transition-colors py-1 flex items-center gap-1.5 focus:outline-none focus:ring-1 focus:ring-[#FF2DA8] rounded"
-          >
-            <ShieldCheck className="w-4 h-4 text-[#D4FF3F]" />
-            <span>Privacy Core</span>
-          </a>
+
           <a
             href="#modes"
             className="hover:text-zinc-900 dark:hover:text-white transition-colors py-1 focus:outline-none focus:ring-1 focus:ring-[#FF2DA8] rounded"
