@@ -1,5 +1,5 @@
 <div align="center">
-<img src="public/aivarion-logo.png" width="120" alt="AIVARION logo" />
+<img src="public/favicon.png" width="120" alt="AIVARION logo" />
 <h1>AIVARION</h1>
 
 <p>
@@ -154,8 +154,6 @@ npm run preview    # http://localhost:4173
 npm run test
 npm run build
 ```
-
-Current result: `[paste your exact test summary here]`
 
 <br>
 
