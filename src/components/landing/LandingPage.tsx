@@ -250,7 +250,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 </div>
               </div>
 
-              {/* Bento 2: Python Skill Coach */}
+              {/* Bento 2: Quiz */}
               <div className="reveal-card glass-surface glass-surface-interactive rounded-2xl p-7 sm:p-9 lg:p-10 flex flex-col justify-between group border border-zinc-200/80 dark:border-zinc-800/70 shadow-sm dark:shadow-none">
                 <div>
                   <div className="flex items-center justify-between mb-6">
@@ -261,9 +261,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                       DETERMINISTIC
                     </span>
                   </div>
-                  <h3 className="text-lg sm:text-xl font-bold text-zinc-900 dark:text-white mb-2 font-display">Python Skill Coach</h3>
+                  <h3 className="text-lg sm:text-xl font-bold text-zinc-900 dark:text-white mb-2 font-display">Quiz</h3>
                   <p className="text-zinc-600 dark:text-zinc-400 text-sm leading-relaxed mb-6">
-                    Interactive Python practice evaluated by code logic—never by hallucinating cloud models.
+                    Interactive quiz practice evaluated by code logic—never by hallucinating cloud models.
                   </p>
                   <div className="p-4 rounded-xl bg-white dark:bg-black/45 border border-zinc-200 dark:border-zinc-800/80 font-mono text-[11px] text-zinc-700 dark:text-zinc-300 space-y-1.5 mb-6 shadow-inner">
                     <div className="text-[#FF2DA8]">✓ assert user_answer === correct_index</div>

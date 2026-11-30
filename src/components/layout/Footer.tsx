@@ -34,7 +34,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               />
             </a>
             <p className="text-zinc-600 dark:text-zinc-400 text-sm max-w-md leading-relaxed">
-              Private, local-first AI workspace. Execute on-device inference offline, learn Python skills with deterministic evaluation, store encrypted local notes, and interact with the cloud only when you explicitly approve every byte.
+              Private, local-first AI workspace. Execute on-device inference offline, test skills with deterministic quiz evaluation, store private local notes, and interact with the cloud only when you explicitly approve every byte.
             </p>
             <div className="flex items-center gap-2 pt-2">
               <span className="w-2 h-2 rounded-full bg-[#D4FF3F] glow-chartreuse-sm" />
@@ -62,7 +62,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                   onClick={(e) => handleNavClick(e, '/app')}
                   className="hover:text-zinc-900 dark:hover:text-white transition-colors flex items-center gap-1 focus:outline-none focus:underline"
                 >
-                  <span>Skill Coach (Python)</span>
+                  <span>Quiz</span>
                   <ArrowUpRight className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500" />
                 </a>
               </li>

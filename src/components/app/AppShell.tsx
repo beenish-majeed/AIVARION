@@ -198,7 +198,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               }`}
             >
               <GraduationCap className="w-4 h-4 text-[#D4FF3F]" />
-              <span>Skill Coach (Python)</span>
+              <span>Quiz</span>
             </button>
 
             <button
@@ -369,7 +369,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <div className="flex items-center gap-3">
             <h2 className="text-base font-semibold capitalize text-zinc-900 dark:text-white">
               {activeTab === 'chat' && (activeConversation?.title || 'Private Local Chat')}
-              {activeTab === 'learn' && 'Python Basics Skill Coach'}
+              {activeTab === 'learn' && 'Quiz'}
               {activeTab === 'notes' && 'Offline Personal Notes'}
               {activeTab === 'plan' && 'Guarded 7-Day Cloud Plan'}
               {activeTab === 'settings' && 'Workspace & Privacy Settings'}

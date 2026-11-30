@@ -232,7 +232,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </h2>
 
           <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-            All your chat messages, personal notes, and Python quiz attempts reside inside your browser’s IndexedDB database. You can purge all stored data at any time.
+            All your chat messages, personal notes, and quiz attempts reside inside your browser’s IndexedDB database. You can purge all stored data at any time.
           </p>
 
           <div className="pt-2 flex items-center gap-4">

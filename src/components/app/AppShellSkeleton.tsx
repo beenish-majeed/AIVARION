@@ -71,7 +71,7 @@ export const AppShellSkeleton: React.FC<AppShellSkeletonProps> = ({ onNavigateHo
               }`}
             >
               <GraduationCap className="w-4 h-4" />
-              <span>Learn (Python)</span>
+              <span>Quiz</span>
             </button>
 
             <button
@@ -151,7 +151,7 @@ export const AppShellSkeleton: React.FC<AppShellSkeletonProps> = ({ onNavigateHo
           <div className="flex items-center gap-3">
             <h2 className="text-base font-semibold capitalize text-white">
               {activeTab === 'chat' && 'Private Local Chat'}
-              {activeTab === 'learn' && 'Python Basics Skill Coach'}
+              {activeTab === 'learn' && 'Quiz'}
               {activeTab === 'notes' && 'Offline Personal Notes'}
               {activeTab === 'plan' && 'Guarded 7-Day Cloud Plan'}
               {activeTab === 'settings' && 'Workspace & Privacy Settings'}

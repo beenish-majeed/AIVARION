@@ -48,7 +48,7 @@ export const LearnView: React.FC = () => {
       const q = await generatePythonQuizQuestion();
       setCurrentQuestion(q);
     } catch (err) {
-      setLoadError('Failed to generate Python quiz question. Please click retry.');
+      setLoadError('Failed to generate quiz question. Please click retry.');
     } finally {
       setIsLoading(false);
     }
@@ -82,7 +82,7 @@ export const LearnView: React.FC = () => {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <GraduationCap className="w-5 h-5 text-[#D4FF3F]" />
-              <h1 className="text-xl font-bold text-zinc-900 dark:text-white font-display">Python Basics Skill Coach</h1>
+              <h1 className="text-xl font-bold text-zinc-900 dark:text-white font-display">Quiz</h1>
             </div>
             <p className="text-xs text-zinc-600 dark:text-zinc-400">
               Generated locally on-device • Deterministic code evaluation • 100% private
@@ -109,7 +109,7 @@ export const LearnView: React.FC = () => {
         {isLoading && (
           <div className="p-16 rounded-2xl bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 flex flex-col items-center justify-center text-center space-y-3 shadow-sm">
             <Loader2 className="w-8 h-8 animate-spin text-[#FF2DA8]" />
-            <div className="text-sm font-medium text-white">Synthesizing Python Question on Device...</div>
+            <div className="text-sm font-medium text-white">Synthesizing Question on Device...</div>
             <div className="text-xs text-zinc-500 font-mono">Zod Schema Validation Pipeline Active</div>
           </div>
         )}
