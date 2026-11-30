@@ -97,7 +97,7 @@ export const HeroSkeleton: React.FC<HeroSkeletonProps> = ({ onNavigate }) => {
                 <Lock className="w-4 h-4 text-[#FF2DA8] shrink-0 mt-0.5" />
                 <div>
                   <div className="text-xs font-semibold text-white">Private Local</div>
-                  <div className="text-[11px] text-zinc-400">Zero cloud calls, 100% on-device</div>
+                  <div className="text-[11px] text-zinc-400">Zero cloud calls, on-device</div>
                 </div>
               </div>
 

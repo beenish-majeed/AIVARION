@@ -109,7 +109,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
               <div className="font-bold text-sm text-zinc-900 dark:text-white mb-1">Private Local</div>
               <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                100% on-device inference. Guaranteed zero data leaves your machine. No silent fallback.
+                On-device inference. Guaranteed zero data leaves your machine. No silent fallback.
               </p>
             </button>
 

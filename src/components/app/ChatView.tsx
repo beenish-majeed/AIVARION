@@ -805,13 +805,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               aria-label="Message prompt input"
-              placeholder={
-                currentMode === 'private_local'
-                  ? 'Ask anything (100% on-device private computation)...'
-                  : currentMode === 'hybrid_auto'
-                  ? 'Ask anything (local-first with preview approval gate)...'
-                  : 'Ask anything (preview approval required before transmission)...'
-              }
+              placeholder="Ask anything..."
               disabled={isLoading}
               className="w-full bg-zinc-100 dark:bg-[#18181B] text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 rounded-full py-3.5 pl-5 pr-12 text-sm border border-zinc-200 dark:border-zinc-700/80 focus:outline-none focus:ring-2 focus:ring-[#FF2DA8] focus:border-transparent transition-all disabled:opacity-50"
             />
