@@ -29,6 +29,12 @@ describe('AIVARION Phase 1 Brand and System Tests', () => {
     expect(screen.getByText(/New Conversation/i)).toBeInTheDocument();
   });
 
+  it('opens in dark mode by default on first visit without saved preference', () => {
+    localStorage.removeItem('aivarion-theme');
+    render(<App />);
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+  });
+
   it('provides safe Firebase configuration defaults and detection', () => {
     // In default mock dev test mode without real secrets, isFirebaseConfigured returns false or safe mock
     expect(typeof isFirebaseConfigured()).toBe('boolean');
