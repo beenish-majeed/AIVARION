@@ -5,20 +5,19 @@ import {
   XCircle,
   ArrowRight,
   RotateCcw,
-  Sparkles,
-  Trophy,
-  History,
   AlertCircle,
   Loader2,
 } from 'lucide-react';
 import { QuizQuestion, QuizAttempt } from '../../types';
 import {
-  generatePythonQuizQuestion,
+  generateQuizQuestion,
   recordQuizAttempt,
   getQuizStats,
 } from '../../services/quizService';
 
 export const LearnView: React.FC = () => {
+  const [topic, setTopic] = useState('');
+  const [quizStarted, setQuizStarted] = useState(false);
   const [currentQuestion, setCurrentQuestion] = useState<QuizQuestion | null>(null);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [isAnswered, setIsAnswered] = useState(false);
@@ -37,7 +36,16 @@ export const LearnView: React.FC = () => {
     history: [],
   });
 
-  const loadNewQuestion = async () => {
+  const refreshStats = async () => {
+    const s = await getQuizStats();
+    setStats(s);
+  };
+
+  useEffect(() => {
+    refreshStats();
+  }, []);
+
+  const loadNewQuestion = async (selectedTopic: string) => {
     setIsLoading(true);
     setLoadError(null);
     setSelectedOption(null);
@@ -45,48 +53,44 @@ export const LearnView: React.FC = () => {
     setCurrentAttempt(null);
 
     try {
-      const q = await generatePythonQuizQuestion();
+      const q = await generateQuizQuestion(selectedTopic.trim() || 'general knowledge');
       setCurrentQuestion(q);
-    } catch (err) {
+    } catch {
       setLoadError('Failed to generate quiz question. Please click retry.');
     } finally {
       setIsLoading(false);
     }
   };
 
-  const refreshStats = async () => {
-    const s = await getQuizStats();
-    setStats(s);
+  const handleStartQuiz = () => {
+    if (!topic.trim()) return;
+    setQuizStarted(true);
+    loadNewQuestion(topic);
   };
 
-  useEffect(() => {
-    loadNewQuestion();
-    refreshStats();
-  }, []);
-
-  const handleSubmitAnswer = async () => {
-    if (selectedOption === null || !currentQuestion || isAnswered) return;
-
-    // Grade deterministically with code
-    const attempt = await recordQuizAttempt(currentQuestion, selectedOption);
-    setCurrentAttempt(attempt);
+  const handleSelectOption = async (idx: number) => {
+    if (selectedOption !== null || !currentQuestion || isAnswered) return;
+    setSelectedOption(idx);
     setIsAnswered(true);
+
+    // Strict equality with correct index; model never grades
+    const attempt = await recordQuizAttempt(currentQuestion, idx);
+    setCurrentAttempt(attempt);
     await refreshStats();
+  };
+
+  const handleNextQuestion = () => {
+    loadNewQuestion(topic);
   };
 
   return (
     <div className="flex-1 flex flex-col h-full bg-zinc-50 dark:bg-[#0B0B0B] text-zinc-900 dark:text-white overflow-y-auto p-4 sm:p-8 transition-colors duration-300">
-      <div className="max-w-4xl mx-auto w-full space-y-8">
-        {/* Header with Stats Dashboard */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-sm">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <GraduationCap className="w-5 h-5 text-[#D4FF3F]" />
-              <h1 className="text-xl font-bold text-zinc-900 dark:text-white font-display">Quiz</h1>
-            </div>
-            <p className="text-xs text-zinc-600 dark:text-zinc-400">
-              Generated locally on-device • Deterministic code evaluation • 100% private
-            </p>
+      <div className="max-w-2xl mx-auto w-full space-y-6">
+        {/* Stats Row */}
+        <div className="flex items-center justify-between p-5 rounded-2xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-sm">
+          <div className="flex items-center gap-2">
+            <GraduationCap className="w-5 h-5 text-[#D4FF3F]" />
+            <h1 className="text-xl font-bold text-zinc-900 dark:text-white font-display">Quiz</h1>
           </div>
 
           <div className="flex items-center gap-6">
@@ -100,53 +104,75 @@ export const LearnView: React.FC = () => {
             </div>
             <div className="text-center">
               <div className="text-xs text-zinc-500 dark:text-zinc-400">Accuracy</div>
-              <div className="text-lg font-bold text-[#FF2DA8] font-mono">{stats.accuracyRate}%</div>
+              <div className="text-lg font-bold text-[#FF2DA8] font-mono">
+                {stats.totalAttempts > 0 ? Math.round((stats.correctCount / stats.totalAttempts) * 100) : 0}%
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Loading State */}
-        {isLoading && (
-          <div className="p-16 rounded-2xl bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 flex flex-col items-center justify-center text-center space-y-3 shadow-sm">
-            <Loader2 className="w-8 h-8 animate-spin text-[#FF2DA8]" />
-            <div className="text-sm font-medium text-white">Synthesizing Question on Device...</div>
-            <div className="text-xs text-zinc-500 font-mono">Zod Schema Validation Pipeline Active</div>
-          </div>
-        )}
-
-        {/* Error State with Retry Button */}
-        {loadError && (
-          <div className="p-6 rounded-2xl bg-red-950/30 border border-red-800 text-center space-y-4">
-            <AlertCircle className="w-8 h-8 text-red-400 mx-auto" />
-            <p className="text-sm text-red-200">{loadError}</p>
+        {/* Start Screen */}
+        {!quizStarted && (
+          <div className="p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 shadow-xl space-y-5">
+            <div className="space-y-2">
+              <label htmlFor="quiz-topic-input" className="block text-sm font-semibold text-zinc-900 dark:text-white">
+                What do you want to learn?
+              </label>
+              <input
+                id="quiz-topic-input"
+                type="text"
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && topic.trim()) {
+                    handleStartQuiz();
+                  }
+                }}
+                placeholder="e.g. photosynthesis, Python loops, fractions"
+                className="w-full bg-zinc-50 dark:bg-[#18181B] text-zinc-900 dark:text-white placeholder-zinc-400 rounded-xl px-4 py-3 text-sm border border-zinc-200 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-[#FF2DA8]"
+              />
+            </div>
             <button
-              onClick={loadNewQuestion}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-red-800 hover:bg-red-700 text-white text-xs font-semibold transition-colors"
+              onClick={handleStartQuiz}
+              disabled={!topic.trim() || isLoading}
+              className="w-full py-3 rounded-full bg-[#FF2DA8] hover:bg-[#E02094] disabled:opacity-40 text-white font-semibold text-sm transition-all shadow-md shadow-[#FF2DA8]/20"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Retry Generation</span>
+              Start
             </button>
           </div>
         )}
 
-        {/* Active Quiz Card */}
-        {!isLoading && !loadError && currentQuestion && (
-          <div className="p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 shadow-xl space-y-6">
-            {/* Question Text */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400 font-mono">
-                <span>QUESTION {stats.totalAttempts + 1}</span>
-                <span className="text-[#D4FF3F] flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#D4FF3F]" />
-                  <span>ON_DEVICE_VALIDATED</span>
-                </span>
-              </div>
-              <h2 className="text-lg sm:text-xl font-bold text-zinc-900 dark:text-white leading-relaxed">
-                {currentQuestion.question}
-              </h2>
-            </div>
+        {/* Loading State */}
+        {quizStarted && isLoading && (
+          <div className="p-16 rounded-2xl bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 flex flex-col items-center justify-center text-center space-y-3 shadow-sm">
+            <Loader2 className="w-8 h-8 animate-spin text-[#FF2DA8]" />
+            <div className="text-sm font-medium text-zinc-900 dark:text-white">Generating question...</div>
+          </div>
+        )}
 
-            {/* Multiple Choice Options */}
+        {/* Error State */}
+        {quizStarted && loadError && (
+          <div className="p-6 rounded-2xl bg-red-950/30 border border-red-800 text-center space-y-4">
+            <AlertCircle className="w-8 h-8 text-red-400 mx-auto" />
+            <p className="text-sm text-red-200">{loadError}</p>
+            <button
+              onClick={() => loadNewQuestion(topic)}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-red-800 hover:bg-red-700 text-white text-xs font-semibold transition-colors"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Retry</span>
+            </button>
+          </div>
+        )}
+
+        {/* Active Question View */}
+        {quizStarted && !isLoading && !loadError && currentQuestion && (
+          <div className="p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 shadow-xl space-y-6">
+            <h2 className="text-lg sm:text-xl font-bold text-zinc-900 dark:text-white leading-relaxed">
+              {currentQuestion.question}
+            </h2>
+
+            {/* Options */}
             <div className="space-y-3">
               {currentQuestion.options.map((opt, idx) => {
                 const isSelected = selectedOption === idx;
@@ -161,15 +187,13 @@ export const LearnView: React.FC = () => {
                   } else {
                     optionStyle = 'bg-zinc-100 dark:bg-zinc-950/50 border-zinc-200 dark:border-zinc-800 text-zinc-400 opacity-60';
                   }
-                } else if (isSelected) {
-                  optionStyle = 'bg-[#FF2DA8]/10 dark:bg-[#FF2DA8]/20 border-[#FF2DA8] text-zinc-900 dark:text-white shadow-md shadow-[#FF2DA8]/10 font-semibold';
                 }
 
                 return (
                   <button
                     key={idx}
                     disabled={isAnswered}
-                    onClick={() => setSelectedOption(idx)}
+                    onClick={() => handleSelectOption(idx)}
                     className={`w-full text-left p-4 rounded-xl border text-sm font-medium transition-all duration-200 flex items-center justify-between focus:outline-none focus:ring-1 focus:ring-[#FF2DA8] ${optionStyle}`}
                   >
                     <div className="flex items-center gap-3">
@@ -190,34 +214,13 @@ export const LearnView: React.FC = () => {
               })}
             </div>
 
-            {/* Submit or Next Action */}
-            <div className="pt-4 border-t border-zinc-800/80 flex flex-col sm:flex-row items-center justify-between gap-4">
-              {!isAnswered ? (
-                <button
-                  disabled={selectedOption === null}
-                  onClick={handleSubmitAnswer}
-                  className="w-full sm:w-auto px-8 py-3 rounded-full bg-[#FF2DA8] hover:bg-[#E02094] disabled:opacity-40 text-white font-semibold text-sm transition-all shadow-lg shadow-[#FF2DA8]/20"
-                >
-                  Submit Answer (Deterministic Code Evaluation)
-                </button>
-              ) : (
-                <button
-                  onClick={loadNewQuestion}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full bg-[#FF2DA8] hover:bg-[#E02094] text-white font-semibold text-sm transition-all shadow-lg shadow-[#FF2DA8]/20"
-                >
-                  <span>Next Question</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-
-            {/* Explanation Card */}
+            {/* Correct/Incorrect Feedback & Short Explanation */}
             {isAnswered && currentAttempt && (
               <div
                 className={`p-5 rounded-xl border text-sm space-y-2 ${
                   currentAttempt.isCorrect
-                    ? 'bg-[#D4FF3F]/10 border-[#D4FF3F]/40 text-white'
-                    : 'bg-red-950/20 border-red-800/40 text-white'
+                    ? 'bg-[#D4FF3F]/10 border-[#D4FF3F]/40 text-zinc-900 dark:text-white'
+                    : 'bg-red-950/20 border-red-800/40 text-zinc-900 dark:text-white'
                 }`}
                 role="status"
                 aria-live="polite"
@@ -226,18 +229,31 @@ export const LearnView: React.FC = () => {
                   {currentAttempt.isCorrect ? (
                     <>
                       <CheckCircle2 className="w-4 h-4 text-[#D4FF3F]" />
-                      <span className="text-[#D4FF3F]">Correct! Deterministically Evaluated</span>
+                      <span className="text-[#D4FF3F]">Correct!</span>
                     </>
                   ) : (
                     <>
                       <XCircle className="w-4 h-4 text-red-400" />
-                      <span className="text-red-400">Incorrect. Verified Solution:</span>
+                      <span className="text-red-400">Incorrect.</span>
                     </>
                   )}
                 </div>
-                <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                <p className="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed">
                   {currentQuestion.explanation}
                 </p>
+              </div>
+            )}
+
+            {/* Next Button */}
+            {isAnswered && (
+              <div className="pt-2 flex justify-end">
+                <button
+                  onClick={handleNextQuestion}
+                  className="inline-flex items-center gap-2 px-8 py-3 rounded-full bg-[#FF2DA8] hover:bg-[#E02094] text-white font-semibold text-sm transition-all shadow-lg shadow-[#FF2DA8]/20"
+                >
+                  <span>Next</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
               </div>
             )}
           </div>

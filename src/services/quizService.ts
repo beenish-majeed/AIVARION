@@ -42,12 +42,12 @@ const FALLBACK_PYTHON_QUESTIONS: QuizQuestion[] = [
   },
 ];
 
-// Generate one Python quiz question on-device and validate with Zod
-export async function generatePythonQuizQuestion(): Promise<QuizQuestion> {
-  const prompt = `Generate a single multiple-choice Python question for a beginner. 
+// Generate one quiz question on-device and validate with Zod
+export async function generateQuizQuestion(topic: string = 'general knowledge'): Promise<QuizQuestion> {
+  const prompt = `Generate a single multiple-choice question on the topic "${topic}" for a beginner. 
 Respond ONLY with a valid JSON object matching this exact schema:
 {
-  "id": "py_${Date.now()}",
+  "id": "q_${Date.now()}",
   "question": "Question text here?",
   "options": ["Option A", "Option B", "Option C", "Option D"],
   "correctIndex": 0,
@@ -78,15 +78,22 @@ Respond ONLY with a valid JSON object matching this exact schema:
     // Ensure Zod validation passes on fallback as well
     return QuizQuestionSchema.parse({
       ...selected,
-      id: `py_local_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      id: `q_local_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
     });
   }
 }
 
+// Generate one Python quiz question on-device and validate with Zod
+export async function generatePythonQuizQuestion(): Promise<QuizQuestion> {
+  return generateQuizQuestion('Python programming');
+}
+
 // Deterministic grading function: strictly executed by code, never by the model
-export function gradePythonAnswer(userSelectedOption: number, correctIndex: number): boolean {
+export function gradeAnswer(userSelectedOption: number, correctIndex: number): boolean {
   return Number(userSelectedOption) === Number(correctIndex);
 }
+
+export const gradePythonAnswer = gradeAnswer;
 
 // Record attempt and store in Dexie IndexedDB
 export async function recordQuizAttempt(
