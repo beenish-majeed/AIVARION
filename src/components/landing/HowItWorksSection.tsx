@@ -303,10 +303,10 @@ export const HowItWorksSection: React.FC = () => {
                 >
                   {/* FRONT FACE: Minimal, Elegant Portrait Card matching Voyager2 reference */}
                   <div
-                    className={`absolute inset-0 w-full h-full rounded-[28px] p-6 sm:p-7 flex flex-col justify-between border backdrop-blur-xl transition-all duration-300 overflow-hidden [backface-visibility:hidden] ${
+                    className={`absolute inset-0 w-full h-full rounded-[28px] p-6 sm:p-7 flex flex-col justify-between border backdrop-blur-[8px] transition-all duration-300 overflow-hidden [backface-visibility:hidden] ${
                       isCardFlipped
-                        ? 'border-[#FF2DA8]/70 shadow-[0_0_35px_rgba(255,45,168,0.25)] bg-white/95 dark:bg-[#121216]/95'
-                        : 'border-zinc-200/90 dark:border-zinc-800/80 bg-white/85 dark:bg-[#101014]/90 hover:border-[#FF2DA8]/60 dark:hover:border-[#FF2DA8]/60 hover:shadow-[0_0_30px_rgba(255,45,168,0.18)] shadow-lg'
+                        ? 'border-[#FF2DA8]/70 shadow-[0_0_35px_rgba(255,45,168,0.25)] bg-white/75 dark:bg-[#121216]/50'
+                        : 'border-zinc-200/80 dark:border-white/10 bg-white/65 dark:bg-[#101014]/45 hover:border-[#FF2DA8]/60 dark:hover:border-[#FF2DA8]/60 hover:shadow-[0_0_30px_rgba(255,45,168,0.18)] shadow-lg'
                     }`}
                   >
                     {/* Subtle top ambient glow */}
@@ -339,7 +339,7 @@ export const HowItWorksSection: React.FC = () => {
                   </div>
 
                   {/* BACK FACE: Detailed Information Revealed on Hover */}
-                  <div className="absolute inset-0 w-full h-full rounded-[28px] p-6 sm:p-7 flex flex-col justify-between border border-[#FF2DA8]/60 backdrop-blur-xl shadow-2xl overflow-hidden [backface-visibility:hidden] [transform:rotateY(180deg)] bg-white/95 dark:bg-[#0E0E12]/95 text-zinc-900 dark:text-white">
+                  <div className="absolute inset-0 w-full h-full rounded-[28px] p-6 sm:p-7 flex flex-col justify-between border border-zinc-200/80 dark:border-white/10 hover:border-[#FF2DA8]/60 backdrop-blur-[8px] shadow-2xl overflow-hidden [backface-visibility:hidden] [transform:rotateY(180deg)] bg-white/80 dark:bg-[#0E0E12]/50 text-zinc-900 dark:text-white">
                     <div>
                       {/* Back Header */}
                       <div className="flex items-center justify-between pb-3 mb-3 border-b border-zinc-200/80 dark:border-zinc-800">
