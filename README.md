@@ -12,7 +12,7 @@
 
 <p><em>Think freely. Your data stays with you.</em></p>
 
-**[Live demo](https://aivarion.vercel.app)** · **[Demo video](https://youtu.be/IUtwfhcIBQc)**
+**[Live demo](https://aivarion.vercel.app/)** · **[Demo video](https://youtu.be/IUtwfhcIBQc)**
 
 </div>
 
@@ -101,7 +101,7 @@ flowchart TD
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/beenish-majeed/AIVARION.git
+git clone https://github.com/[your-username]/AIVARION.git
 cd AIVARION
 npm install
 ```
@@ -155,7 +155,7 @@ npm run test
 npm run build
 ```
 
-Current result: `8 test files passed (70/70 tests passed), production build succeeded (code 0)`
+Current result: `[paste your exact test summary here]`
 
 <br>
 
