@@ -7,6 +7,7 @@ import {
   Trash2,
   AlertCircle,
   Loader2,
+  Sparkles,
   CloudLightning,
   Eye,
   XCircle,
@@ -474,16 +475,33 @@ export const ChatView: React.FC<ChatViewProps> = ({
           );
         })}
 
-        {/* Loading Indicator */}
+        {/* Loading Indicator with Animated Three Dots & Creative AI Sparkle */}
         {isLoading && (
-          <div className="flex items-start">
-            <div className="bg-[#18181B] border border-zinc-800 rounded-2xl rounded-bl-none p-4 flex items-center gap-3 text-zinc-400 text-sm">
-              <Loader2 className="w-4 h-4 animate-spin text-[#FF2DA8]" />
-              <span className="font-mono text-xs">
-                {currentMode === 'private_local'
-                  ? 'COMPUTING_ON_DEVICE (ZERO_NETWORK)...'
-                  : 'PROCESSING_REQUEST_WITH_CLOUD_AI...'}
-              </span>
+          <div className="flex items-start animate-in fade-in duration-200" role="status" aria-label="Thinking">
+            <div className="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl rounded-bl-none px-4 py-3.5 flex items-center gap-3 shadow-sm dark:shadow-md">
+              {/* Creative glowing spark badge */}
+              <div className="relative flex items-center justify-center w-5 h-5">
+                <span className="absolute w-4 h-4 rounded-full bg-[#FF2DA8]/20 dark:bg-[#FF2DA8]/30 animate-ping" />
+                <Sparkles className="w-3.5 h-3.5 text-[#FF2DA8] relative z-10" />
+              </div>
+
+              {/* Staggered animated three dots */}
+              <div className="flex items-center gap-1.5 py-0.5">
+                <span
+                  className="w-2 h-2 rounded-full bg-[#FF2DA8] animate-bounce"
+                  style={{ animationDelay: '0ms' }}
+                />
+                <span
+                  className="w-2 h-2 rounded-full bg-[#FF2DA8]/80 animate-bounce"
+                  style={{ animationDelay: '150ms' }}
+                />
+                <span
+                  className="w-2 h-2 rounded-full bg-[#D4FF3F] animate-bounce"
+                  style={{ animationDelay: '300ms' }}
+                />
+              </div>
+
+              <span className="sr-only">Thinking...</span>
             </div>
           </div>
         )}
