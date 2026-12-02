@@ -482,33 +482,27 @@ export const ChatView: React.FC<ChatViewProps> = ({
           );
         })}
 
-        {/* Loading Indicator with Animated Three Dots & Creative AI Sparkle */}
+        {/* Loading Indicator with Animated Three Dots */}
         {isLoading && (
-          <div className="flex items-start animate-in fade-in duration-200" role="status" aria-label="Thinking">
-            <div className="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl rounded-bl-none px-4 py-3.5 flex items-center gap-3 shadow-sm dark:shadow-md">
-              {/* Creative glowing spark badge */}
-              <div className="relative flex items-center justify-center w-5 h-5">
-                <span className="absolute w-4 h-4 rounded-full bg-[#FF2DA8]/20 dark:bg-[#FF2DA8]/30 animate-ping" />
-                <Sparkles className="w-3.5 h-3.5 text-[#FF2DA8] relative z-10" />
-              </div>
+          <div className="flex flex-col items-start" role="status" aria-label="Thinking">
+            <div className="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl rounded-bl-none px-4 py-3.5 flex items-center gap-2.5 shadow-sm dark:shadow-lg">
+              <Sparkles className="w-3.5 h-3.5 text-[#FF2DA8] shrink-0" aria-hidden="true" />
 
-              {/* Staggered animated three dots */}
-              <div className="flex items-center gap-1.5 py-0.5">
+              {/* Staggered animated three dots (6px diameter, 4px gap) */}
+              <div className="flex items-center gap-1" aria-hidden="true">
                 <span
-                  className="w-2 h-2 rounded-full bg-[#FF2DA8] animate-bounce"
-                  style={{ animationDelay: '0ms' }}
+                  className="thinking-dot w-1.5 h-1.5 rounded-full bg-[#FF2DA8] motion-reduce:animate-none"
+                  style={{ animationDelay: '0s' }}
                 />
                 <span
-                  className="w-2 h-2 rounded-full bg-[#FF2DA8]/80 animate-bounce"
-                  style={{ animationDelay: '150ms' }}
+                  className="thinking-dot w-1.5 h-1.5 rounded-full bg-[#FF2DA8] motion-reduce:animate-none"
+                  style={{ animationDelay: '0.15s' }}
                 />
                 <span
-                  className="w-2 h-2 rounded-full bg-[#D4FF3F] animate-bounce"
-                  style={{ animationDelay: '300ms' }}
+                  className="thinking-dot w-1.5 h-1.5 rounded-full bg-[#FF2DA8] motion-reduce:animate-none"
+                  style={{ animationDelay: '0.3s' }}
                 />
               </div>
-
-              <span className="sr-only">Thinking...</span>
             </div>
           </div>
         )}
