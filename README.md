@@ -169,10 +169,14 @@ npm run build
 
 <br>
 
-## ⚠️ Known Limits
+## ⚠️ Known limitations
 
-- On-device AI needs a supported Chrome Desktop machine. Mobile browsers aren't supported.
-- The sanitiser removes emails and phone numbers only. It does not catch every personal detail in free text.
+- Chats, notes, and quiz history are stored unencrypted in the browser's IndexedDB.
+- The app has no rate limiting, and usage is limited only by Firebase quotas and budget alerts set by the owner.
+- The Firebase JavaScript SDK has transitive dependency advisories reported by `npm audit` (`@grpc/grpc-js` and `websocket-driver`, Node-side), which are tracked for a future upgrade.
+- On-device inference needs Chrome Desktop 139 or higher and a device that supports Gemini Nano, while unsupported devices show `UNAVAILABLE` and do not answer in Private Local mode.
+- Clearing local data does not sign out the anonymous session or delete remote tasks.
+- The sanitiser removes emails and phone numbers only and does not catch every personal detail in free text.
 - Security test cases in `docs/security-tests.md` are documented but not yet run automatically.
 
 <br>
