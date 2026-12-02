@@ -555,8 +555,13 @@ export async function executeCloudInference(
     );
   }
 
-  // Ensure anonymous auth session is active
-  await ensureAnonymousAuth();
+  // Ensure anonymous auth session is active before any cloud AI call
+  const user = await ensureAnonymousAuth();
+  if (!user) {
+    throw new Error(
+      'Unauthenticated: anonymous sign-in failed. Cloud request was not sent.'
+    );
+  }
 
   const candidateModels = [
     'gemini-3.5-flash-lite',
