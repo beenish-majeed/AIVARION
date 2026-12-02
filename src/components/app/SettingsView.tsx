@@ -20,6 +20,7 @@ import {
   getSessionMode,
   setSessionMode,
 } from '../../services/sessionMode';
+import { wipeLocalSession } from '../../services/session';
 
 interface SettingsViewProps {
   currentMode: AIMode;
@@ -40,10 +41,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [clearing, setClearing] = useState(false);
   const [clearedMessage, setClearedMessage] = useState(false);
   const [sessionMode, setSessionModeState] = useState<SessionMode>(() => getSessionMode());
+  const [showLockWipeConfirm, setShowLockWipeConfirm] = useState(false);
+  const [isWipingSession, setIsWipingSession] = useState(false);
 
   const handleChangeSessionMode = (mode: SessionMode) => {
     setSessionMode(mode);
     setSessionModeState(mode);
+  };
+
+  const handleConfirmLockAndWipe = async () => {
+    setIsWipingSession(true);
+    try {
+      await wipeLocalSession();
+    } finally {
+      setIsWipingSession(false);
+    }
   };
 
   const refreshStatus = async () => {
@@ -328,14 +340,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             All your chat messages, personal notes, and quiz attempts reside inside your browser’s IndexedDB database. You can purge all stored data at any time.
           </p>
 
-          <div className="pt-2 flex items-center gap-4">
+          <div className="pt-2 flex flex-wrap items-center gap-3">
             <button
               onClick={handleClearData}
-              disabled={clearing}
+              disabled={clearing || isWipingSession}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-red-100 hover:bg-red-200 dark:bg-red-950/80 dark:hover:bg-red-900 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-200 text-xs font-semibold transition-all disabled:opacity-50"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>{clearing ? 'Clearing...' : 'Clear All Local Data'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowLockWipeConfirm(true)}
+              disabled={clearing || isWipingSession}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-all shadow-sm disabled:opacity-50"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>{isWipingSession ? 'Wiping...' : 'Lock and wipe'}</span>
             </button>
 
             {clearedMessage && (
@@ -345,6 +367,39 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </span>
             )}
           </div>
+
+          {showLockWipeConfirm && (
+            <div
+              role="alertdialog"
+              aria-label="Confirm lock and wipe"
+              className="mt-3 p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-800 space-y-3"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+                <p className="text-xs font-medium text-red-900 dark:text-red-100 leading-relaxed">
+                  This deletes all notes, chats, and quiz history on this device and signs out.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleConfirmLockAndWipe}
+                  disabled={isWipingSession}
+                  className="px-4 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                >
+                  {isWipingSession ? 'Wiping...' : 'Confirm lock and wipe'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowLockWipeConfirm(false)}
+                  disabled={isWipingSession}
+                  className="px-4 py-2 rounded-full bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 text-xs font-semibold transition-colors disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
