@@ -405,21 +405,21 @@ export function validateOnDeviceResponse(text: string, formattedPrompt: string):
     lower.startsWith('echo:')
   ) {
     throw new Error(
-      `On-device model is not available in Chromium, or genuine local inference could not be completed. The API returned the input unchanged: "${trimmed}".`
+      'On-device model is not available in Chromium, or genuine local inference could not be completed. The API returned the input unchanged.'
     );
   }
 
   // 2. Detect exact echoed prompt (case-insensitive trim)
   if (lower === lowerPrompt) {
     throw new Error(
-      `On-device model is not available in Chromium, or genuine local inference could not be completed. The API returned the input unchanged: "${trimmed}".`
+      'On-device model is not available in Chromium, or genuine local inference could not be completed. The API returned the input unchanged.'
     );
   }
 
   // 3. Detect if response is just the quoted prompt
   if (lower === `"${lowerPrompt}"` || lower === `'${lowerPrompt}'`) {
     throw new Error(
-      `On-device model is not available in Chromium, or genuine local inference could not be completed. The API returned the input unchanged: "${trimmed}".`
+      'On-device model is not available in Chromium, or genuine local inference could not be completed. The API returned the input unchanged.'
     );
   }
 
@@ -429,7 +429,7 @@ export function validateOnDeviceResponse(text: string, formattedPrompt: string):
     (lower.startsWith('user:') && lower.includes('assistant:'))
   ) {
     throw new Error(
-      `On-device model is not available in Chromium, or genuine local inference could not be completed. The API returned the input unchanged: "${trimmed}".`
+      'On-device model is not available in Chromium, or genuine local inference could not be completed. The API returned the input unchanged.'
     );
   }
 

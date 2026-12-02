@@ -122,7 +122,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      setInitError(msg);
+      setInitError(
+        import.meta.env.DEV
+          ? msg
+          : 'On-device model initialization failed. Check Chrome Built-in AI settings or switch to Cloud mode.'
+      );
     } finally {
       setIsInitializingModel(false);
       const finalCheck = await getOnDeviceStatus();
@@ -257,12 +261,15 @@ export const ChatView: React.FC<ChatViewProps> = ({
         setMessages((prev) => [...prev, assistantMsg]);
         await saveMessage(assistantMsg);
       } catch (err: unknown) {
-        const errorText = err instanceof Error ? err.message : String(err);
+        const rawErrorText = err instanceof Error ? err.message : String(err);
+        const safeErrorText = import.meta.env.DEV
+          ? rawErrorText
+          : 'On-device inference could not be completed. Switch to Cloud mode or check your browser AI status.';
         const errorMsg: ChatMessage = {
           id: `msg_err_${Date.now()}`,
           conversationId: conversation.id,
           role: 'assistant',
-          content: `⚠️ ${errorText}`,
+          content: `⚠️ ${safeErrorText}`,
           createdAt: Date.now(),
           inferenceSource: undefined,
           modeUsed: 'private_local',
@@ -630,10 +637,12 @@ export const ChatView: React.FC<ChatViewProps> = ({
               </span>
             </div>
 
-            {/* Exact Raw Error */}
-            <div className="bg-black/60 rounded-xl p-3 border border-red-900/40 font-mono text-xs text-red-300/90 overflow-x-auto">
-              <code>{cloudError.rawError}</code>
-            </div>
+            {/* Exact Raw Error (Development Only) */}
+            {import.meta.env.DEV && cloudError.rawError && (
+              <div className="bg-black/60 rounded-xl p-3 border border-red-900/40 font-mono text-xs text-red-300/90 overflow-x-auto">
+                <code>{cloudError.rawError}</code>
+              </div>
+            )}
 
             {/* Actionable Fix Guide */}
             <div className="p-3.5 rounded-xl bg-zinc-900/80 border border-zinc-800 text-xs text-zinc-300 space-y-1.5">

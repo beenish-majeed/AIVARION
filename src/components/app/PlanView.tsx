@@ -27,6 +27,7 @@ import {
   rePrepareFromPending,
 } from '../../services/studyPlanService';
 import { PayloadPreviewModal } from './PayloadPreviewModal';
+import { parseCloudError } from '../../services/aiService';
 
 export const PlanView: React.FC = () => {
   const [topicInput, setTopicInput] = useState('Python for Data Analysis & Automation');
@@ -39,11 +40,13 @@ export const PlanView: React.FC = () => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedPlan, setGeneratedPlan] = useState<StudyPlan | null>(null);
   const [generationError, setGenerationError] = useState<string | null>(null);
+  const [generationDevError, setGenerationDevError] = useState<string | null>(null);
 
   // Firestore saving stage (Approval Gate 2)
   const [isSavingToFirestore, setIsSavingToFirestore] = useState(false);
   const [savedTasks, setSavedTasks] = useState<UserTask[] | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveDevError, setSaveDevError] = useState<string | null>(null);
   const [saveRejected, setSaveRejected] = useState(false);
 
   // Pending offline requests
@@ -68,9 +71,11 @@ export const PlanView: React.FC = () => {
     e.preventDefault();
     setActivePendingId(null);
     setGenerationError(null);
+    setGenerationDevError(null);
     setGeneratedPlan(null);
     setSavedTasks(null);
     setSaveError(null);
+    setSaveDevError(null);
     setSaveRejected(false);
 
     const namesList = privateNamesInput
@@ -93,6 +98,7 @@ export const PlanView: React.FC = () => {
     setShowPreviewModal(false);
     setIsGenerating(true);
     setGenerationError(null);
+    setGenerationDevError(null);
 
     try {
       const plan = await executeCloudStudyPlan(preparedRequest);
@@ -103,8 +109,18 @@ export const PlanView: React.FC = () => {
         await loadPending();
       }
     } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
-      setGenerationError(errMsg);
+      const rawMsg = err instanceof Error ? err.message : String(err);
+      if (rawMsg.toLowerCase().includes('device is currently offline')) {
+        setGenerationError(
+          'Device is currently offline. The plan request has been queued locally for manual sync.'
+        );
+      } else {
+        const parsed = parseCloudError(err);
+        setGenerationError(`${parsed.title}. Please try again or check your configuration.`);
+      }
+      if (import.meta.env.DEV) {
+        setGenerationDevError(rawMsg);
+      }
       await loadPending();
     } finally {
       setIsGenerating(false);
@@ -114,9 +130,11 @@ export const PlanView: React.FC = () => {
   // Retry an offline queued request (Full sanitization & dual approval cycle)
   const handleRetryPending = (req: PendingCloudRequest) => {
     setGenerationError(null);
+    setGenerationDevError(null);
     setGeneratedPlan(null);
     setSavedTasks(null);
     setSaveError(null);
+    setSaveDevError(null);
     setSaveRejected(false);
     setActivePendingId(req.id);
 
@@ -142,6 +160,7 @@ export const PlanView: React.FC = () => {
     if (!generatedPlan) return;
     setIsSavingToFirestore(true);
     setSaveError(null);
+    setSaveDevError(null);
     try {
       const tasks = await saveApprovedTasksToFirestore(generatedPlan);
       setSavedTasks(tasks);
@@ -157,6 +176,9 @@ export const PlanView: React.FC = () => {
         safeMessage = 'Service quota exceeded. Please try again later.';
       }
       setSaveError(safeMessage);
+      if (import.meta.env.DEV) {
+        setSaveDevError(rawMsg);
+      }
     } finally {
       setIsSavingToFirestore(false);
     }
@@ -315,11 +337,16 @@ export const PlanView: React.FC = () => {
 
         {/* Error Notification */}
         {generationError && (
-          <div className="p-5 rounded-2xl bg-red-950/40 border border-red-800 text-sm flex items-start gap-3">
+          <div className="p-5 rounded-2xl bg-red-950/40 border border-red-800 text-sm flex items-start gap-3" role="alert">
             <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
-            <div className="space-y-1">
+            <div className="space-y-1.5 min-w-0">
               <div className="font-bold text-red-200">Study Plan Notice</div>
               <p className="text-xs text-red-300/90 leading-relaxed">{generationError}</p>
+              {import.meta.env.DEV && generationDevError && (
+                <code className="block text-[11px] font-mono text-red-300/80 bg-black/50 rounded-lg p-2 overflow-x-auto">
+                  {generationDevError}
+                </code>
+              )}
             </div>
           </div>
         )}
@@ -381,7 +408,14 @@ export const PlanView: React.FC = () => {
                 role="alert"
               >
                 <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-                <span>Not saved: {saveError}</span>
+                <div className="space-y-1.5 min-w-0">
+                  <span>Not saved: {saveError}</span>
+                  {import.meta.env.DEV && saveDevError && (
+                    <code className="block text-[11px] font-mono text-red-300/80 bg-black/50 rounded-lg p-2 overflow-x-auto">
+                      {saveDevError}
+                    </code>
+                  )}
+                </div>
               </div>
             )}
 
