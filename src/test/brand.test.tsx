@@ -1,10 +1,14 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 import { App } from '../App';
 import { isFirebaseConfigured } from '../firebase/config';
 
 describe('AIVARION Phase 1 Brand and System Tests', () => {
+  beforeEach(() => {
+    window.history.pushState({}, '', '/');
+  });
+
   it('renders the brand name AIVARION and official logo in header and footer', () => {
     render(<App />);
 
@@ -18,15 +22,22 @@ describe('AIVARION Phase 1 Brand and System Tests', () => {
     expect(screen.getAllByText(/On Your Machine/i).length).toBeGreaterThanOrEqual(1);
   });
 
-  it('renders Try AIVARION action button that navigates directly to /app', () => {
+  it('renders Try AIVARION action button that navigates directly to /app', async () => {
     render(<App />);
 
     const tryButtons = screen.getAllByRole('link', { name: /Try AIVARION/i });
     expect(tryButtons.length).toBeGreaterThanOrEqual(1);
 
-    // Clicking Try AIVARION switches view to the App shell
+    // Clicking Try AIVARION switches view to the lazy-loaded App shell
     fireEvent.click(tryButtons[0]);
-    expect(screen.getByText(/New Conversation/i)).toBeInTheDocument();
+    expect(await screen.findByText(/New Conversation/i)).toBeInTheDocument();
+  });
+
+  it('loads the workspace shell when opened directly at /app', async () => {
+    window.history.pushState({}, '', '/app');
+    render(<App />);
+
+    expect(await screen.findByText(/New Conversation/i)).toBeInTheDocument();
   });
 
   it('opens in dark mode by default on first visit without saved preference', () => {

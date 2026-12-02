@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { LandingPage } from './components/landing/LandingPage';
-import { AppShell } from './components/app/AppShell';
 import { ThemeProvider } from './context/ThemeContext';
+
+const AppShell = lazy(() => import('./components/app/AppShell'));
 
 export const App: React.FC = () => {
   const [currentPath, setCurrentPath] = useState<string>(() => {
@@ -47,7 +48,15 @@ export const App: React.FC = () => {
   return (
     <ThemeProvider>
       {currentPath === '/app' ? (
-        <AppShell onNavigateHome={() => navigateTo('/')} />
+        <Suspense
+          fallback={
+            <div className="min-h-screen flex items-center justify-center bg-white dark:bg-[#0B0B0B] text-sm text-zinc-700 dark:text-zinc-300">
+              Loading workspace...
+            </div>
+          }
+        >
+          <AppShell onNavigateHome={() => navigateTo('/')} />
+        </Suspense>
       ) : (
         <LandingPage onNavigate={navigateTo} />
       )}
