@@ -159,7 +159,7 @@ export const NotesView: React.FC = () => {
         {/* Bottom Local Storage Verification Indicator */}
         <div className="p-3 border-t border-zinc-200 dark:border-zinc-800/80 bg-zinc-100/80 dark:bg-[#0E0E10] text-[11px] text-zinc-500 flex items-center justify-between font-mono">
           <span className="flex items-center gap-1.5">
-            <Lock className="w-3 h-3 text-[#D4FF3F]" />
+            <Lock className="w-3 h-3 text-emerald-700 dark:text-[#D4FF3F]" />
             <span>IndexedDB Local Only</span>
           </span>
           <span>{notes.length} notes</span>

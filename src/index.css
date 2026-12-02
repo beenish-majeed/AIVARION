@@ -41,6 +41,17 @@ html.light body {
   color: #0F0F12;
 }
 
+/* Accessible keyboard focus-visible indicator (2px Hot Pink) */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid #FF2DA8 !important;
+  outline-offset: 2px !important;
+}
+
 /* Custom scrollbar matching Jet Black & Hot Pink palette */
 ::-webkit-scrollbar {
   width: 6px;
@@ -345,6 +356,9 @@ html.light .pointer-spotlight {
   .kinetic-gradient-text {
     animation: none;
     color: #FFFFFF;
+  }
+  html.light .kinetic-gradient-text {
+    color: #18181B;
   }
   .kinetic-marquee-track {
     animation: none;

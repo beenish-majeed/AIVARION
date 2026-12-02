@@ -123,7 +123,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               }`}
             >
               <div className="flex items-center justify-between mb-3">
-                <Shield className="w-4 h-4 text-[#D4FF3F]" />
+                <Shield className="w-4 h-4 text-emerald-700 dark:text-[#D4FF3F]" />
                 <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
                   Hybrid
                 </span>
@@ -198,7 +198,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="p-6 rounded-2xl bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-4">
           <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
             {isOnline ? (
-              <Wifi className="w-4 h-4 text-[#D4FF3F]" />
+              <Wifi className="w-4 h-4 text-emerald-700 dark:text-[#D4FF3F]" />
             ) : (
               <WifiOff className="w-4 h-4 text-amber-500" />
             )}
@@ -246,7 +246,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
 
             {clearedMessage && (
-              <span className="text-xs text-[#D4FF3F] flex items-center gap-1 font-semibold">
+              <span className="text-xs text-emerald-700 dark:text-[#D4FF3F] flex items-center gap-1 font-semibold">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>All local records purged.</span>
               </span>

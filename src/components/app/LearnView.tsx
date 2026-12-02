@@ -100,7 +100,7 @@ export const LearnView: React.FC = () => {
         {/* Stats Row */}
         <div className="flex items-center justify-between p-5 rounded-2xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 shadow-sm">
           <div className="flex items-center gap-2">
-            <GraduationCap className="w-5 h-5 text-[#D4FF3F]" />
+            <GraduationCap className="w-5 h-5 text-emerald-700 dark:text-[#D4FF3F]" />
             <h1 className="text-xl font-bold text-zinc-900 dark:text-white font-display">Quiz</h1>
           </div>
 
@@ -111,7 +111,7 @@ export const LearnView: React.FC = () => {
             </div>
             <div className="text-center">
               <div className="text-xs text-zinc-500 dark:text-zinc-400">Correct</div>
-              <div className="text-lg font-bold text-[#D4FF3F] font-mono">{stats.correctCount}</div>
+              <div className="text-lg font-bold text-emerald-700 dark:text-[#D4FF3F] font-mono">{stats.correctCount}</div>
             </div>
             <div className="text-center">
               <div className="text-xs text-zinc-500 dark:text-zinc-400">Accuracy</div>
@@ -200,7 +200,7 @@ export const LearnView: React.FC = () => {
 
                 if (isAnswered) {
                   if (idx === currentQuestion.correctIndex) {
-                    optionStyle = 'bg-[#D4FF3F]/15 border-[#D4FF3F] text-zinc-900 dark:text-[#D4FF3F] font-semibold';
+                    optionStyle = 'bg-emerald-50 border-emerald-600 text-emerald-900 dark:bg-[#D4FF3F]/15 dark:border-[#D4FF3F] dark:text-[#D4FF3F] font-semibold';
                   } else if (isSelected && !currentAttempt?.isCorrect) {
                     optionStyle = 'bg-red-50 dark:bg-red-950/40 border-red-500 text-red-700 dark:text-red-200';
                   } else {
@@ -223,7 +223,7 @@ export const LearnView: React.FC = () => {
                     </div>
 
                     {isAnswered && idx === currentQuestion.correctIndex && (
-                      <CheckCircle2 className="w-5 h-5 text-[#D4FF3F] shrink-0" />
+                      <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-[#D4FF3F] shrink-0" />
                     )}
                     {isAnswered && isSelected && !currentAttempt?.isCorrect && (
                       <XCircle className="w-5 h-5 text-red-400 shrink-0" />
@@ -247,8 +247,8 @@ export const LearnView: React.FC = () => {
                 <div className="flex items-center gap-2 font-semibold">
                   {currentAttempt.isCorrect ? (
                     <>
-                      <CheckCircle2 className="w-4 h-4 text-[#D4FF3F]" />
-                      <span className="text-[#D4FF3F]">Correct!</span>
+                      <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-[#D4FF3F]" />
+                      <span className="text-emerald-800 dark:text-[#D4FF3F]">Correct!</span>
                     </>
                   ) : (
                     <>

@@ -346,7 +346,7 @@ export const HowItWorksSection: React.FC = () => {
                         <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded border border-[#FF2DA8]/30 bg-[#FF2DA8]/10 text-[#FF2DA8]">
                           {stepItem.badge}
                         </span>
-                        <div className="flex items-center gap-1 text-[10px] font-mono text-[#D4FF3F]">
+                        <div className="flex items-center gap-1 text-[10px] font-mono text-emerald-700 dark:text-[#D4FF3F]">
                           <ShieldCheck className="w-3.5 h-3.5" />
                           <span>VERIFIED</span>
                         </div>
@@ -374,7 +374,7 @@ export const HowItWorksSection: React.FC = () => {
                     {/* Back Footer */}
                     <div className="pt-3 border-t border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between text-[10px] font-mono text-zinc-400 dark:text-zinc-500">
                       <span>AIVARION Core</span>
-                      <span className="text-[#D4FF3F]">100% Deterministic</span>
+                      <span className="text-emerald-700 dark:text-[#D4FF3F]">100% Deterministic</span>
                     </div>
                   </div>
                 </div>

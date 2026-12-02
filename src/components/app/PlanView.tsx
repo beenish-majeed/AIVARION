@@ -283,13 +283,13 @@ export const PlanView: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
+                <label className="text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
                   Target Proficiency
                 </label>
                 <select
                   value={experienceLevel}
                   onChange={(e) => setExperienceLevel(e.target.value as 'beginner' | 'intermediate' | 'advanced')}
-                  className="w-full bg-[#18181B] text-sm text-white rounded-xl px-4 py-3 border border-zinc-700/80 focus:outline-none focus:ring-2 focus:ring-[#FF2DA8]"
+                  className="w-full bg-zinc-50 dark:bg-[#18181B] text-sm text-zinc-900 dark:text-white rounded-xl px-4 py-3 border border-zinc-200 dark:border-zinc-700/80 focus:outline-none focus:ring-2 focus:ring-[#FF2DA8]"
                 >
                   <option value="beginner">Beginner (Foundations)</option>
                   <option value="intermediate">Intermediate (Applied Concepts)</option>
@@ -298,7 +298,7 @@ export const PlanView: React.FC = () => {
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
+                <label className="text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
                   Private Entities to Redact (Optional)
                 </label>
                 <input
@@ -306,7 +306,7 @@ export const PlanView: React.FC = () => {
                   value={privateNamesInput}
                   onChange={(e) => setPrivateNamesInput(e.target.value)}
                   placeholder="e.g. CompanyName, ProjectX, Alice"
-                  className="w-full bg-[#18181B] text-sm text-white placeholder-zinc-500 rounded-xl px-4 py-3 border border-zinc-700/80 focus:outline-none focus:ring-2 focus:ring-[#FF2DA8]"
+                  className="w-full bg-zinc-50 dark:bg-[#18181B] text-sm text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 rounded-xl px-4 py-3 border border-zinc-200 dark:border-zinc-700/80 focus:outline-none focus:ring-2 focus:ring-[#FF2DA8]"
                 />
               </div>
             </div>

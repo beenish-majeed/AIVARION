@@ -430,7 +430,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                       <span
                         className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded font-mono text-[10px] font-semibold ${
                           msg.inferenceSource === 'on_device'
-                            ? 'bg-[#D4FF3F]/15 text-[#D4FF3F] border border-[#D4FF3F]/30'
+                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-[#D4FF3F]/15 dark:text-[#D4FF3F] dark:border-[#D4FF3F]/30'
                             : 'bg-[#FF2DA8]/15 text-[#FF2DA8] border border-[#FF2DA8]/30'
                         }`}
                       >
@@ -462,7 +462,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                       aria-label="Copy message"
                     >
                       {copiedId === msg.id ? (
-                        <Check className="w-3.5 h-3.5 text-[#D4FF3F]" />
+                        <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-[#D4FF3F]" />
                       ) : (
                         <Copy className="w-3.5 h-3.5" />
                       )}

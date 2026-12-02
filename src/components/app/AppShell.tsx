@@ -345,7 +345,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                       <>
                         <button
                           onClick={(e) => handleSaveRename(conv.id, e)}
-                          className="p-1 hover:text-[#D4FF3F]"
+                          className="p-1 hover:text-emerald-700 dark:hover:text-[#D4FF3F]"
                           title="Save"
                         >
                           <Check className="w-3 h-3" />
@@ -407,7 +407,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <div className="flex items-center justify-between text-xs text-zinc-500 pt-1 border-t border-zinc-200 dark:border-zinc-800/60">
             <span className="flex items-center gap-1.5">
               {isOnline ? (
-                <Wifi className="w-3.5 h-3.5 text-[#D4FF3F]" />
+                <Wifi className="w-3.5 h-3.5 text-emerald-700 dark:text-[#D4FF3F]" />
               ) : (
                 <WifiOff className="w-3.5 h-3.5 text-amber-500" />
               )}

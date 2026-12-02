@@ -398,7 +398,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 </div>
                 <div className="pt-4 border-t border-zinc-200/80 dark:border-zinc-800/70 text-xs font-mono text-zinc-500 dark:text-zinc-400 flex items-center justify-between">
                   <span>Routing Policy</span>
-                  <span className="text-[#D4FF3F]">PREFER_ON_DEVICE</span>
+                  <span className="text-emerald-700 dark:text-[#D4FF3F]">PREFER_ON_DEVICE</span>
                 </div>
               </div>
 
