@@ -110,6 +110,26 @@ Respond ONLY with a valid JSON object matching this exact schema:
   return validatedPlan;
 }
 
+// Single timestamp generator for Firestore tasks (numbers in milliseconds)
+function createTaskTimestamps(planCreatedAt?: number): {
+  createdAt: number;
+  approvedAt: number;
+} {
+  const now = Date.now();
+  const createdAt =
+    typeof planCreatedAt === 'number' &&
+    Number.isFinite(planCreatedAt) &&
+    planCreatedAt > 0 &&
+    planCreatedAt <= now
+      ? Math.floor(planCreatedAt)
+      : now;
+
+  return {
+    createdAt,
+    approvedAt: now,
+  };
+}
+
 // 3. Save tasks to Cloud Firestore after user explicitly approves Gate 2
 export async function saveApprovedTasksToFirestore(
   plan: StudyPlan
@@ -117,20 +137,22 @@ export async function saveApprovedTasksToFirestore(
   const user = await ensureAnonymousAuth();
   const userId = user ? user.uid : 'anon_local_user';
   const approvedTasks: UserTask[] = [];
+  const { createdAt, approvedAt } = createTaskTimestamps(plan.createdAt);
+  const safePlanId = plan.id.slice(0, 128);
 
   for (const day of plan.days) {
     for (let tIndex = 0; tIndex < day.tasks.length; tIndex++) {
-      const taskTitle = day.tasks[tIndex];
+      const taskTitle = day.tasks[tIndex].trim().slice(0, 200);
       const task: UserTask = {
-        id: `task_${plan.id}_d${day.day}_t${tIndex}`,
+        id: `task_${safePlanId}_d${day.day}_t${tIndex}`.slice(0, 128),
         userId,
-        planId: plan.id,
+        planId: safePlanId,
         day: day.day,
         title: taskTitle,
-        description: `Day ${day.day} Focus: ${day.focus}`,
+        description: `Day ${day.day} Focus: ${day.focus}`.slice(0, 2000),
         status: 'pending',
-        createdAt: plan.createdAt,
-        approvedAt: Date.now(),
+        createdAt,
+        approvedAt,
       };
 
       // Validate each task with Zod

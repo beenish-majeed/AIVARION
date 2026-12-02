@@ -34,17 +34,17 @@ export const StudyPlanSchema = z.object({
 
 export type StudyPlanZod = z.infer<typeof StudyPlanSchema>;
 
-// Firestore User Task Schema
+// Firestore User Task Schema (aligned with firestore.rules bounds)
 export const UserTaskSchema = z.object({
-  id: z.string(),
-  userId: z.string().min(1),
-  planId: z.string().optional(),
-  day: z.number().optional(),
-  title: z.string().min(2),
-  description: z.string().optional(),
+  id: z.string().max(128),
+  userId: z.string().min(1).max(128),
+  planId: z.string().max(128).optional(),
+  day: z.number().min(1).max(30).optional(),
+  title: z.string().min(2).max(200),
+  description: z.string().max(2000).optional(),
   status: z.enum(['pending', 'completed']),
-  createdAt: z.number(),
-  approvedAt: z.number(),
+  createdAt: z.number().int().nonnegative(),
+  approvedAt: z.number().int().nonnegative(),
 });
 
 export type UserTaskZod = z.infer<typeof UserTaskSchema>;
