@@ -46,12 +46,6 @@ export const db: Firestore = getFirestore(app);
 export let appCheck: AppCheck | null = null;
 
 if (typeof window !== 'undefined') {
-  const rawDebugToken = import.meta.env.VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN;
-  const cleanDebugToken =
-    typeof rawDebugToken === 'string'
-      ? rawDebugToken.replace(/^["']|["']$/g, '').trim()
-      : undefined;
-
   const rawSiteKey = import.meta.env.VITE_FIREBASE_APP_CHECK_SITE_KEY;
   const cleanSiteKey =
     typeof rawSiteKey === 'string'
@@ -79,47 +73,54 @@ if (typeof window !== 'undefined') {
     } catch (err) {
       console.warn('ReCaptcha provider initialization note:', err);
     }
-  }
+  } else if (import.meta.env.DEV) {
+    // 2. Development-only debug token provider (stripped from production builds)
+    const rawDebugToken = import.meta.env.VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN;
+    const cleanDebugToken =
+      typeof rawDebugToken === 'string'
+        ? rawDebugToken.replace(/^["']|["']$/g, '').trim()
+        : undefined;
 
-  // 2. If a registered debug token is configured, use CustomProvider debug exchange
-  if (!appCheck && cleanDebugToken && cleanDebugToken !== 'false') {
-    try {
-      // @ts-expect-error - App Check debug token on window
-      self.FIREBASE_APPCHECK_DEBUG_TOKEN = cleanDebugToken;
+    if (cleanDebugToken && cleanDebugToken !== 'false') {
+      try {
+        // @ts-expect-error - App Check debug token on window
+        self.FIREBASE_APPCHECK_DEBUG_TOKEN = cleanDebugToken;
 
-      const provider = new CustomProvider({
-        getToken: async () => {
-          try {
-            const endpoint = `https://firebaseappcheck.googleapis.com/v1/projects/${firebaseConfig.projectId}/apps/${firebaseConfig.appId}:exchangeDebugToken?key=${firebaseConfig.apiKey}`;
-            const res = await fetch(endpoint, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ debugToken: cleanDebugToken }),
-            });
-            if (!res.ok) {
-              const errBody = await res.text();
-              throw new Error(`Debug token exchange failed (${res.status}): ${errBody}`);
+        const provider = new CustomProvider({
+          getToken: async () => {
+            try {
+              const endpoint = `https://firebaseappcheck.googleapis.com/v1/projects/${firebaseConfig.projectId}/apps/${firebaseConfig.appId}:exchangeDebugToken?key=${firebaseConfig.apiKey}`;
+              const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ debugToken: cleanDebugToken }),
+              });
+              if (!res.ok) {
+                throw new Error(`Debug token exchange failed (${res.status})`);
+              }
+              const data = await res.json();
+              const ttlSeconds = parseInt(data.ttl, 10) || 3600;
+              return {
+                token: data.token,
+                expireTimeMillis: Date.now() + ttlSeconds * 1000,
+              };
+            } catch (exchangeErr) {
+              console.warn('App Check debug token exchange note:', exchangeErr);
+              throw exchangeErr;
             }
-            const data = await res.json();
-            const ttlSeconds = parseInt(data.ttl, 10) || 3600;
-            return {
-              token: data.token,
-              expireTimeMillis: Date.now() + ttlSeconds * 1000,
-            };
-          } catch (exchangeErr) {
-            console.warn('App Check debug token exchange note:', exchangeErr);
-            throw exchangeErr;
-          }
-        },
-      });
+          },
+        });
 
-      appCheck = initializeAppCheck(app, {
-        provider,
-        isTokenAutoRefreshEnabled: true,
-      });
-    } catch (err) {
-      console.warn('App Check custom debug provider initialization note:', err);
+        appCheck = initializeAppCheck(app, {
+          provider,
+          isTokenAutoRefreshEnabled: true,
+        });
+      } catch (err) {
+        console.warn('App Check custom debug provider initialization note:', err);
+      }
     }
+  } else {
+    console.info('Firebase App Check skipped: no valid reCAPTCHA site key configured.');
   }
 }
 
