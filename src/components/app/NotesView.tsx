@@ -87,9 +87,9 @@ export const NotesView: React.FC = () => {
   );
 
   return (
-    <div className="flex-1 flex h-full bg-white dark:bg-[#0B0B0B] text-zinc-900 dark:text-white overflow-hidden transition-colors duration-300">
-      {/* Left Column: Notes List & Search */}
-      <div className="w-72 bg-zinc-50 dark:bg-[#121214] border-r border-zinc-200 dark:border-zinc-800 flex flex-col shrink-0 transition-colors">
+    <div className="flex-1 flex flex-col md:flex-row h-full bg-white dark:bg-[#0B0B0B] text-zinc-900 dark:text-white overflow-hidden transition-colors duration-300">
+      {/* Left/Top Column: Notes List & Search (Stacks vertically below md) */}
+      <div className="w-full md:w-72 max-h-60 md:max-h-none bg-zinc-50 dark:bg-[#121214] border-b md:border-b-0 md:border-r border-zinc-200 dark:border-zinc-800 flex flex-col shrink-0 transition-colors">
         <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 space-y-3">
           <div className="flex items-center justify-between">
             <div>
@@ -166,8 +166,8 @@ export const NotesView: React.FC = () => {
         </div>
       </div>
 
-      {/* Right Column: Note Editor */}
-      <div className="flex-1 flex flex-col bg-white dark:bg-[#0B0B0B] overflow-hidden transition-colors">
+      {/* Right/Bottom Column: Note Editor */}
+      <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-[#0B0B0B] overflow-hidden transition-colors">
         {activeNoteId ? (
           <>
             {/* Editor Top Toolbar */}

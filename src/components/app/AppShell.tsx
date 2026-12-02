@@ -18,6 +18,7 @@ import {
   Lock,
   Sun,
   Moon,
+  Menu,
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import logoImg from '../../assets/aivarion-logo.png';
@@ -59,6 +60,19 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [currentMode, setCurrentMode] = useState<AIMode>('private_local');
   const [deviceStatus, setDeviceStatus] = useState<string>('CHECKING');
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  // Close mobile sidebar drawer on Escape
+  useEffect(() => {
+    if (!isSidebarOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsSidebarOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isSidebarOpen]);
 
   // Monitor network online/offline events
   useEffect(() => {
@@ -102,6 +116,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     setConversations(updated);
     setActiveConversation(newConv);
     setActiveTab('chat');
+    setIsSidebarOpen(false);
   };
 
   const handleStartRename = (conv: Conversation, e: React.MouseEvent) => {
@@ -140,9 +155,24 @@ export const AppShell: React.FC<AppShellProps> = ({
   };
 
   return (
-    <div className="flex h-screen bg-white dark:bg-[#0B0B0B] text-zinc-900 dark:text-white overflow-hidden transition-colors duration-300">
-      {/* ChatGPT-style Left Sidebar */}
-      <aside className="w-64 bg-zinc-50 dark:bg-[#141416] border-r border-zinc-200 dark:border-zinc-800 flex flex-col justify-between shrink-0 transition-colors duration-300">
+    <div className="flex h-screen bg-white dark:bg-[#0B0B0B] text-zinc-900 dark:text-white overflow-hidden transition-colors duration-300 relative">
+      {/* Mobile Sidebar Backdrop */}
+      {isSidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/60 backdrop-blur-xs md:hidden"
+          aria-hidden="true"
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
+
+      {/* Responsive Left Sidebar (Drawer below md, static w-64 on md+) */}
+      <aside
+        id="workspace-sidebar-drawer"
+        aria-label="Workspace Navigation"
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-zinc-50 dark:bg-[#141416] border-r border-zinc-200 dark:border-zinc-800 flex flex-col justify-between shrink-0 transition-transform duration-200 md:static md:translate-x-0 ${
+          isSidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+        }`}
+      >
         <div className="flex-1 flex flex-col overflow-hidden">
           {/* Brand header */}
           <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
@@ -154,14 +184,24 @@ export const AppShell: React.FC<AppShellProps> = ({
               <img src={iconImg} alt="AIVARION" className="h-7 w-auto object-contain" />
               <span className="font-bold text-sm tracking-wider text-zinc-900 dark:text-white font-display">AIVARION</span>
             </button>
-            <button
-              onClick={onNavigateHome}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors"
-              title="Back to Landing Page"
-              aria-label="Back to Landing Page"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={onNavigateHome}
+                className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors"
+                title="Back to Landing Page"
+                aria-label="Back to Landing Page"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsSidebarOpen(false)}
+                className="md:hidden p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors"
+                aria-label="Close workspace menu"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           {/* New Conversation Action */}
@@ -178,7 +218,10 @@ export const AppShell: React.FC<AppShellProps> = ({
           {/* Primary Workspace Navigation Tabs */}
           <nav className="px-3 pb-3 border-b border-zinc-200 dark:border-zinc-800/80 space-y-1">
             <button
-              onClick={() => setActiveTab('chat')}
+              onClick={() => {
+                setActiveTab('chat');
+                setIsSidebarOpen(false);
+              }}
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
                 activeTab === 'chat'
                   ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white border border-zinc-200 dark:border-zinc-700 shadow-sm'
@@ -190,31 +233,40 @@ export const AppShell: React.FC<AppShellProps> = ({
             </button>
 
             <button
-              onClick={() => setActiveTab('learn')}
+              onClick={() => {
+                setActiveTab('learn');
+                setIsSidebarOpen(false);
+              }}
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
                 activeTab === 'learn'
                   ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white border border-zinc-200 dark:border-zinc-700 shadow-sm'
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800/60'
               }`}
             >
-              <GraduationCap className="w-4 h-4 text-[#D4FF3F]" />
+              <GraduationCap className="w-4 h-4 text-emerald-700 dark:text-[#D4FF3F]" />
               <span>Quiz</span>
             </button>
 
             <button
-              onClick={() => setActiveTab('notes')}
+              onClick={() => {
+                setActiveTab('notes');
+                setIsSidebarOpen(false);
+              }}
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
                 activeTab === 'notes'
                   ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white border border-zinc-200 dark:border-zinc-700 shadow-sm'
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800/60'
               }`}
             >
-              <FileText className="w-4 h-4 text-zinc-400" />
+              <FileText className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
               <span>Personal Notes</span>
             </button>
 
             <button
-              onClick={() => setActiveTab('plan')}
+              onClick={() => {
+                setActiveTab('plan');
+                setIsSidebarOpen(false);
+              }}
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
                 activeTab === 'plan'
                   ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white border border-zinc-200 dark:border-zinc-700 shadow-sm'
@@ -226,14 +278,17 @@ export const AppShell: React.FC<AppShellProps> = ({
             </button>
 
             <button
-              onClick={() => setActiveTab('settings')}
+              onClick={() => {
+                setActiveTab('settings');
+                setIsSidebarOpen(false);
+              }}
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
                 activeTab === 'settings'
                   ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white border border-zinc-200 dark:border-zinc-700 shadow-sm'
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800/60'
               }`}
             >
-              <Settings className="w-4 h-4 text-zinc-400" />
+              <Settings className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
               <span>Settings</span>
             </button>
           </nav>
@@ -253,6 +308,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   onClick={() => {
                     setActiveConversation(conv);
                     setActiveTab('chat');
+                    setIsSidebarOpen(false);
                   }}
                   className={`group flex items-center justify-between px-3 py-2 rounded-xl text-xs cursor-pointer transition-all ${
                     isActive && activeTab === 'chat'
@@ -363,18 +419,29 @@ export const AppShell: React.FC<AppShellProps> = ({
       </aside>
 
       {/* Main Workspace Active View Panel */}
-      <main className="flex-1 flex flex-col bg-zinc-50 dark:bg-[#0B0B0B] overflow-hidden transition-colors duration-300">
+      <main className="flex-1 min-w-0 flex flex-col bg-zinc-50 dark:bg-[#0B0B0B] overflow-hidden transition-colors duration-300">
         {/* Workspace Top Header */}
-        <header className="h-16 border-b border-zinc-200 dark:border-zinc-800/80 px-6 flex items-center justify-between bg-white/90 dark:bg-[#141416]/60 backdrop-blur-sm transition-colors">
-          <div className="flex items-center gap-3">
-            <h2 className="text-base font-semibold capitalize text-zinc-900 dark:text-white">
+        <header className="min-h-16 border-b border-zinc-200 dark:border-zinc-800/80 px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 bg-white/90 dark:bg-[#141416]/60 backdrop-blur-sm transition-colors">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            {/* Mobile Drawer Toggle Button (< md) */}
+            <button
+              type="button"
+              onClick={() => setIsSidebarOpen((prev) => !prev)}
+              aria-expanded={isSidebarOpen}
+              aria-controls="workspace-sidebar-drawer"
+              aria-label={isSidebarOpen ? 'Close workspace menu' : 'Open workspace menu'}
+              className="md:hidden p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white transition-colors shrink-0"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <h2 className="text-sm sm:text-base font-semibold capitalize text-zinc-900 dark:text-white truncate">
               {activeTab === 'chat' && (activeConversation?.title || 'Private Local Chat')}
               {activeTab === 'learn' && 'Quiz'}
               {activeTab === 'notes' && 'Offline Personal Notes'}
               {activeTab === 'plan' && 'Guarded 7-Day Cloud Plan'}
               {activeTab === 'settings' && 'Workspace & Privacy Settings'}
             </h2>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
+            <span className="px-2 sm:px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700 shrink-0">
               {currentMode === 'private_local' && 'On device'}
               {currentMode === 'hybrid_auto' && 'Hybrid'}
               {currentMode === 'cloud' && 'Cloud'}
@@ -382,11 +449,11 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
 
           {/* AI Mode Selector Buttons & Theme Switcher in Header */}
-          <div className="flex items-center gap-3">
-            <div className="flex items-center bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-full p-1 text-xs">
+          <div className="flex items-center gap-2 sm:gap-3 max-w-full">
+            <div className="flex items-center bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-full p-1 text-[11px] sm:text-xs">
               <button
                 onClick={() => setCurrentMode('private_local')}
-                className={`px-3 py-1 rounded-full font-medium transition-all ${
+                className={`px-2 sm:px-3 py-1 rounded-full font-medium transition-all whitespace-nowrap ${
                   currentMode === 'private_local'
                     ? 'bg-[#FF2DA8] text-white shadow-sm'
                     : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
@@ -396,7 +463,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               </button>
               <button
                 onClick={() => setCurrentMode('hybrid_auto')}
-                className={`px-3 py-1 rounded-full font-medium transition-all ${
+                className={`px-2 sm:px-3 py-1 rounded-full font-medium transition-all whitespace-nowrap ${
                   currentMode === 'hybrid_auto'
                     ? 'bg-[#FF2DA8] text-white shadow-sm'
                     : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
@@ -406,7 +473,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               </button>
               <button
                 onClick={() => setCurrentMode('cloud')}
-                className={`px-3 py-1 rounded-full font-medium transition-all ${
+                className={`px-2 sm:px-3 py-1 rounded-full font-medium transition-all whitespace-nowrap ${
                   currentMode === 'cloud'
                     ? 'bg-[#FF2DA8] text-white shadow-sm'
                     : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
@@ -419,7 +486,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             {/* Dark & Light Mode Toggle */}
             <button
               onClick={toggleTheme}
-              className="p-2 rounded-full text-zinc-500 hover:text-zinc-900 dark:hover:text-white border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all focus:outline-none"
+              className="p-2 rounded-full text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all shrink-0"
               title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               aria-label="Toggle dark and light mode"
             >
