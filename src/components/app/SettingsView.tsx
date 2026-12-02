@@ -20,7 +20,12 @@ import {
   getSessionMode,
   setSessionMode,
 } from '../../services/sessionMode';
-import { wipeLocalSession } from '../../services/session';
+import {
+  lockAndWipeSession,
+  OFFLINE_WIPE_WARNING,
+  RemoteCleanupProgress,
+  RemoteTaskDeleteFailure,
+} from '../../services/session';
 
 interface SettingsViewProps {
   currentMode: AIMode;
@@ -42,17 +47,42 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [clearedMessage, setClearedMessage] = useState(false);
   const [sessionMode, setSessionModeState] = useState<SessionMode>(() => getSessionMode());
   const [showLockWipeConfirm, setShowLockWipeConfirm] = useState(false);
+  const [showOfflineWipeConfirm, setShowOfflineWipeConfirm] = useState(false);
   const [isWipingSession, setIsWipingSession] = useState(false);
+  const [wipeProgress, setWipeProgress] = useState<RemoteCleanupProgress | null>(null);
+  const [wipeFailures, setWipeFailures] = useState<RemoteTaskDeleteFailure[]>([]);
 
   const handleChangeSessionMode = (mode: SessionMode) => {
     setSessionMode(mode);
     setSessionModeState(mode);
   };
 
-  const handleConfirmLockAndWipe = async () => {
+  const resetWipeDialogs = () => {
+    setShowLockWipeConfirm(false);
+    setShowOfflineWipeConfirm(false);
+    setWipeProgress(null);
+    setWipeFailures([]);
+  };
+
+  const handleConfirmLockAndWipe = async (opts?: {
+    allowOfflineWipe?: boolean;
+    skipRemoteCleanup?: boolean;
+  }) => {
     setIsWipingSession(true);
+    setWipeFailures([]);
     try {
-      await wipeLocalSession();
+      const result = await lockAndWipeSession({
+        allowOfflineWipe: opts?.allowOfflineWipe,
+        skipRemoteCleanup: opts?.skipRemoteCleanup,
+        onProgress: (progress) => setWipeProgress(progress),
+      });
+
+      if (result.status === 'needs_offline_confirmation') {
+        setShowOfflineWipeConfirm(true);
+        setWipeProgress(null);
+      } else if (result.status === 'partial_failure') {
+        setWipeFailures(result.failures);
+      }
     } finally {
       setIsWipingSession(false);
     }
@@ -352,7 +382,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <button
               type="button"
-              onClick={() => setShowLockWipeConfirm(true)}
+              onClick={() => {
+                setShowLockWipeConfirm(true);
+                setShowOfflineWipeConfirm(false);
+                setWipeFailures([]);
+              }}
               disabled={clearing || isWipingSession}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-all shadow-sm disabled:opacity-50"
             >
@@ -377,21 +411,87 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="flex items-start gap-2.5">
                 <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
                 <p className="text-xs font-medium text-red-900 dark:text-red-100 leading-relaxed">
-                  This deletes all notes, chats, and quiz history on this device and signs out.
+                  {showOfflineWipeConfirm
+                    ? OFFLINE_WIPE_WARNING
+                    : 'This deletes all notes, chats, and quiz history on this device and signs out.'}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleConfirmLockAndWipe}
-                  disabled={isWipingSession}
-                  className="px-4 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+
+              {wipeProgress && isWipingSession && (
+                <div
+                  role="status"
+                  className="text-xs font-mono text-zinc-700 dark:text-zinc-300 bg-white/80 dark:bg-zinc-900/70 px-3 py-2 rounded-lg border border-red-200 dark:border-red-900"
                 >
-                  {isWipingSession ? 'Wiping...' : 'Confirm lock and wipe'}
-                </button>
+                  {wipeProgress.phase === 'querying' && 'Checking saved tasks on server...'}
+                  {wipeProgress.phase === 'deleting' &&
+                    `Deleting remote tasks (${wipeProgress.deleted}/${wipeProgress.total})${
+                      wipeProgress.currentTaskTitle ? `: ${wipeProgress.currentTaskTitle}` : ''
+                    }`}
+                  {wipeProgress.phase === 'wiping_local' && 'Wiping local device data...'}
+                </div>
+              )}
+
+              {wipeFailures.length > 0 && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-lg bg-white dark:bg-zinc-900 border border-red-300 dark:border-red-800 space-y-1.5"
+                >
+                  <div className="text-xs font-semibold text-red-700 dark:text-red-300">
+                    Some server tasks could not be removed:
+                  </div>
+                  <ul className="list-disc pl-4 space-y-1 text-xs text-zinc-700 dark:text-zinc-300">
+                    {wipeFailures.map((failure) => (
+                      <li key={failure.id}>
+                        <span className="font-semibold">{failure.title}</span> ({failure.id}): {failure.error}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2">
+                {showOfflineWipeConfirm ? (
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmLockAndWipe({ allowOfflineWipe: true })}
+                    disabled={isWipingSession}
+                    className="px-4 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                  >
+                    {isWipingSession ? 'Wiping...' : 'Wipe anyway'}
+                  </button>
+                ) : wipeFailures.length > 0 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleConfirmLockAndWipe()}
+                      disabled={isWipingSession}
+                      className="px-4 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                    >
+                      Retry remote cleanup
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleConfirmLockAndWipe({ skipRemoteCleanup: true })}
+                      disabled={isWipingSession}
+                      className="px-4 py-2 rounded-full bg-zinc-800 hover:bg-zinc-900 dark:bg-zinc-700 dark:hover:bg-zinc-600 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                    >
+                      Wipe local device anyway
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmLockAndWipe()}
+                    disabled={isWipingSession}
+                    className="px-4 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                  >
+                    {isWipingSession ? 'Wiping...' : 'Confirm lock and wipe'}
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  onClick={() => setShowLockWipeConfirm(false)}
+                  onClick={resetWipeDialogs}
                   disabled={isWipingSession}
                   className="px-4 py-2 rounded-full bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 text-xs font-semibold transition-colors disabled:opacity-50"
                 >
