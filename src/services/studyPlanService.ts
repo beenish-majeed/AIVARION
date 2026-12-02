@@ -137,14 +137,13 @@ export async function saveApprovedTasksToFirestore(
       const validatedTask = UserTaskSchema.parse(task);
       approvedTasks.push(validatedTask);
 
-      // Write to Firestore if configured
-      if (isFirebaseConfigured() && user) {
-        try {
-          const taskDocRef = doc(db, 'tasks', validatedTask.id);
-          await setDoc(taskDocRef, validatedTask);
-        } catch (err) {
-          console.warn('Firestore write warning:', err);
+      // Write to Firestore if configured (rethrow errors so UI never falsely reports saved)
+      if (isFirebaseConfigured()) {
+        if (!user) {
+          throw new Error('Authentication required to save tasks to your account.');
         }
+        const taskDocRef = doc(db, 'tasks', validatedTask.id);
+        await setDoc(taskDocRef, validatedTask);
       }
     }
   }

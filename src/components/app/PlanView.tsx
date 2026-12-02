@@ -43,6 +43,7 @@ export const PlanView: React.FC = () => {
   // Firestore saving stage (Approval Gate 2)
   const [isSavingToFirestore, setIsSavingToFirestore] = useState(false);
   const [savedTasks, setSavedTasks] = useState<UserTask[] | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [saveRejected, setSaveRejected] = useState(false);
 
   // Pending offline requests
@@ -69,6 +70,7 @@ export const PlanView: React.FC = () => {
     setGenerationError(null);
     setGeneratedPlan(null);
     setSavedTasks(null);
+    setSaveError(null);
     setSaveRejected(false);
 
     const namesList = privateNamesInput
@@ -114,6 +116,7 @@ export const PlanView: React.FC = () => {
     setGenerationError(null);
     setGeneratedPlan(null);
     setSavedTasks(null);
+    setSaveError(null);
     setSaveRejected(false);
     setActivePendingId(req.id);
 
@@ -138,11 +141,22 @@ export const PlanView: React.FC = () => {
   const handleApproveGate2Save = async () => {
     if (!generatedPlan) return;
     setIsSavingToFirestore(true);
+    setSaveError(null);
     try {
       const tasks = await saveApprovedTasksToFirestore(generatedPlan);
       setSavedTasks(tasks);
-    } catch (err) {
-      console.error('Failed to save tasks to Firestore:', err);
+    } catch (err: unknown) {
+      const rawMsg = err instanceof Error ? err.message : String(err);
+      const lower = rawMsg.toLowerCase();
+      let safeMessage = 'Could not save tasks. Please try again.';
+      if (lower.includes('permission') || lower.includes('unauthenticated') || lower.includes('authentication')) {
+        safeMessage = 'Sign-in or permission check failed.';
+      } else if (lower.includes('network') || lower.includes('offline') || lower.includes('unavailable')) {
+        safeMessage = 'Network unavailable. Check your connection and try again.';
+      } else if (lower.includes('quota') || lower.includes('resource_exhausted')) {
+        safeMessage = 'Service quota exceeded. Please try again later.';
+      }
+      setSaveError(safeMessage);
     } finally {
       setIsSavingToFirestore(false);
     }
@@ -349,7 +363,7 @@ export const PlanView: React.FC = () => {
               {savedTasks && (
                 <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-950/60 border border-emerald-700 text-emerald-300 text-xs font-semibold">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                  <span>Approved & Saved to Firestore ({savedTasks.length} tasks)</span>
+                  <span>Saved to your account ({savedTasks.length} tasks)</span>
                 </div>
               )}
 
@@ -360,6 +374,16 @@ export const PlanView: React.FC = () => {
                 </div>
               )}
             </div>
+
+            {saveError && (
+              <div
+                className="p-4 rounded-xl bg-red-950/40 border border-red-800 text-xs text-red-200 flex items-start gap-2.5"
+                role="alert"
+              >
+                <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                <span>Not saved: {saveError}</span>
+              </div>
+            )}
 
             {/* 7 Days Schedule Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
