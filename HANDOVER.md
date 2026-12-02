@@ -2,7 +2,7 @@
 
 ## 1. Executive Summary & Specification Fulfillment
 
-AIVARION is a complete, production-grade web application and landing page implementing a private, local-first AI workspace. The application meets 100% of the requirements defined across all 7 implementation phases:
+AIVARION is a local-first web application and landing page implementing a private AI workspace. The application implements the features defined across all 7 implementation phases:
 
 | Feature Area | Specification Requirement | Implementation Status | Evidence / Verification |
 |---|---|---|---|
@@ -12,7 +12,7 @@ AIVARION is a complete, production-grade web application and landing page implem
 | **Local-First Shell** | IndexedDB Dexie v4 storage, ChatGPT-style sidebar, multi-conversation management | **Complete & Verified** | `src/db/index.ts`, `AppShell.tsx`, `chat-db.test.tsx` passes |
 | **AI Modes** | Private Local, Hybrid Auto, Cloud Guarded with no silent fallbacks | **Complete & Verified** | `privacyRouter.ts`, `aiService.ts`, `e2e-security.test.tsx` passes |
 | **Skill Coach** | Deterministic code-based scoring (`===`), Zod validation, retry handling | **Complete & Verified** | `quizService.ts`, `LearnView.tsx`, `quiz-privacy.test.tsx` passes |
-| **Local Personal Notes** | Encrypted local storage in IndexedDB, search, delete, privacy warning | **Complete & Verified** | `NotesView.tsx`, Dexie persistence verified |
+| **Local Personal Notes** | Chats and notes are stored unencrypted in this browser's IndexedDB, with search and delete | **Complete & Verified** | `NotesView.tsx`, Dexie persistence verified |
 | **Cloud Study Planner** | Dual Human Approval Gates: Gate 1 (Sanitizer preview) & Gate 2 (Firestore persistence) | **Complete & Verified** | `PlanView.tsx`, `studyPlanService.ts`, `plan-firestore.test.tsx` passes |
 | **Offline Cloud Queue** | IndexedDB pending requests queue with manual Sync only (never auto-transmits) | **Complete & Verified** | `PlanView.tsx`, `dbLocal.pendingRequests`, tested in `e2e-security.test.tsx` |
 | **Firestore Security** | Strict `/tasks/{taskId}` ownership & schema validation, all other paths denied | **Complete & Verified** | `firestore.rules`, Zod task schema contract |
@@ -62,7 +62,7 @@ Executed via `npm run build` (`tsc -b && vite build`):
    - Requires Google Chrome Desktop 139+ with Gemini Nano component enabled (`chrome://flags/#optimization-guide-on-device-model`).
    - When running on devices or browsers lacking Gemini Nano hardware support, AIVARION cleanly detects the missing capability (`checkDeviceModelAvailability()`), informs the user via transparent UI badges, and enforces the Privacy Router rules without crashing.
 2. **Offline Local Persistence:**
-   - Dexie IndexedDB persists locally within the browser origin. Clearing browser storage will erase local conversations and notes unless exported.
+   - Chats, notes, and quiz history are stored unencrypted in this browser's IndexedDB via Dexie. Clearing browser storage will erase local conversations and notes unless exported.
 3. **App Check Debug Tokens:**
    - In local development (`localhost`), App Check debug tokens must be copied from the browser console and registered under **Firebase Console -> Project Settings -> App Check -> Apps -> Manage debug tokens**.
 
