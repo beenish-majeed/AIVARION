@@ -15,6 +15,11 @@ import {
 import { AIMode, DeviceModelStatus } from '../../types';
 import { getOnDeviceStatus, DeviceAvailabilityInfo } from '../../services/aiService';
 import { clearAllLocalData } from '../../db';
+import {
+  SessionMode,
+  getSessionMode,
+  setSessionMode,
+} from '../../services/sessionMode';
 
 interface SettingsViewProps {
   currentMode: AIMode;
@@ -34,6 +39,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [clearing, setClearing] = useState(false);
   const [clearedMessage, setClearedMessage] = useState(false);
+  const [sessionMode, setSessionModeState] = useState<SessionMode>(() => getSessionMode());
+
+  const handleChangeSessionMode = (mode: SessionMode) => {
+    setSessionMode(mode);
+    setSessionModeState(mode);
+  };
 
   const refreshStatus = async () => {
     const info = await getOnDeviceStatus();
@@ -224,7 +235,89 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
 
-        {/* Section 4: Data Management & Privacy Guarantee */}
+        {/* Section 4: Session Isolation */}
+        <div className="p-6 rounded-2xl bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-4">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
+            <Lock className="w-4 h-4 text-[#FF2DA8]" />
+            <span>Session Isolation</span>
+          </h2>
+
+          <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+            Choose whether AIVARION keeps your local workspace between browser sessions or wipes local data automatically on each new session.
+          </p>
+
+          <div
+            role="radiogroup"
+            aria-label="Browser session retention mode"
+            className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={sessionMode === 'keep'}
+              onClick={() => handleChangeSessionMode('keep')}
+              className={`text-left p-4 rounded-xl border transition-all ${
+                sessionMode === 'keep'
+                  ? 'bg-zinc-50 dark:bg-zinc-900 border-[#FF2DA8] shadow-sm shadow-[#FF2DA8]/15'
+                  : 'bg-zinc-50/50 dark:bg-zinc-900/40 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
+              }`}
+            >
+              <div className="flex items-center justify-between mb-1">
+                <span className="font-semibold text-sm text-zinc-900 dark:text-white">
+                  Keep on this device
+                </span>
+                <span
+                  className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center ${
+                    sessionMode === 'keep'
+                      ? 'border-[#FF2DA8]'
+                      : 'border-zinc-400 dark:border-zinc-600'
+                  }`}
+                >
+                  {sessionMode === 'keep' && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#FF2DA8]" />
+                  )}
+                </span>
+              </div>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                Keep chats, notes, and quiz history in this browser between visits.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              role="radio"
+              aria-checked={sessionMode === 'fresh'}
+              onClick={() => handleChangeSessionMode('fresh')}
+              className={`text-left p-4 rounded-xl border transition-all ${
+                sessionMode === 'fresh'
+                  ? 'bg-zinc-50 dark:bg-zinc-900 border-[#FF2DA8] shadow-sm shadow-[#FF2DA8]/15'
+                  : 'bg-zinc-50/50 dark:bg-zinc-900/40 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
+              }`}
+            >
+              <div className="flex items-center justify-between mb-1">
+                <span className="font-semibold text-sm text-zinc-900 dark:text-white">
+                  Start fresh each time
+                </span>
+                <span
+                  className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center ${
+                    sessionMode === 'fresh'
+                      ? 'border-[#FF2DA8]'
+                      : 'border-zinc-400 dark:border-zinc-600'
+                  }`}
+                >
+                  {sessionMode === 'fresh' && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#FF2DA8]" />
+                  )}
+                </span>
+              </div>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                Wipe local chats, notes, quiz history, and auth session automatically when a new browser session opens.
+              </p>
+            </button>
+          </div>
+        </div>
+
+        {/* Section 5: Data Management & Privacy Guarantee */}
         <div className="p-6 rounded-2xl bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-4">
           <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
             <Trash2 className="w-4 h-4 text-red-500" />

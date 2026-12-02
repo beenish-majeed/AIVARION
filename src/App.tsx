@@ -1,10 +1,16 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { LandingPage } from './components/landing/LandingPage';
 import { ThemeProvider } from './context/ThemeContext';
+import {
+  getSessionMode,
+  markSessionActive,
+  shouldWipeOnStartup,
+} from './services/sessionMode';
 
 const AppShell = lazy(() => import('./components/app/AppShell'));
 
 export const App: React.FC = () => {
+  const [isWipingSession, setIsWipingSession] = useState<boolean>(() => shouldWipeOnStartup());
   const [currentPath, setCurrentPath] = useState<string>(() => {
     if (typeof window !== 'undefined') {
       const pathname = window.location.pathname;
@@ -15,6 +21,30 @@ export const App: React.FC = () => {
     }
     return '/';
   });
+
+  useEffect(() => {
+    let isMounted = true;
+
+    if (isWipingSession) {
+      markSessionActive();
+      import('./services/session')
+        .then(({ wipeLocalSession }) => wipeLocalSession())
+        .catch((err) => {
+          console.warn('Fresh-start session wipe note:', err);
+        })
+        .finally(() => {
+          if (isMounted) {
+            setIsWipingSession(false);
+          }
+        });
+    } else if (getSessionMode() === 'fresh') {
+      markSessionActive();
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isWipingSession]);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -44,6 +74,14 @@ export const App: React.FC = () => {
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  if (isWipingSession) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-white dark:bg-[#0B0B0B] text-sm text-zinc-700 dark:text-zinc-300">
+        Starting fresh session...
+      </div>
+    );
+  }
 
   return (
     <ThemeProvider>
