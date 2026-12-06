@@ -5,7 +5,6 @@ import {
   initializeAppCheck,
   ReCaptchaV3Provider,
   ReCaptchaEnterpriseProvider,
-  CustomProvider,
   AppCheck,
 } from 'firebase/app-check';
 import { getAI, GoogleAIBackend, AI } from 'firebase/ai';
@@ -37,9 +36,12 @@ export const app: FirebaseApp = !getApps().length
   : getApp();
 
 // Initialize Firebase App Check BEFORE other Firebase services (Auth, Firestore, AI Logic)
-export let appCheck: AppCheck | null = null;
+const GLOBAL_APP_CHECK_KEY = '__aivarion_firebase_app_check__';
+const globalStore = globalThis as unknown as Record<string, AppCheck | undefined>;
 
-if (typeof window !== 'undefined') {
+export let appCheck: AppCheck | null = globalStore[GLOBAL_APP_CHECK_KEY] ?? null;
+
+if (typeof window !== 'undefined' && !appCheck) {
   const rawSiteKey = import.meta.env.VITE_FIREBASE_APP_CHECK_SITE_KEY;
   const cleanSiteKey =
     typeof rawSiteKey === 'string'
@@ -51,72 +53,59 @@ if (typeof window !== 'undefined') {
     cleanSiteKey.startsWith('6L') &&
     cleanSiteKey.length >= 30;
 
-  // 1. If a real reCAPTCHA site key is present, initialize with reCAPTCHA provider
-  if (isRealRecaptchaKey) {
-    try {
-      const providerType = (
-        import.meta.env.VITE_FIREBASE_APP_CHECK_PROVIDER || 'recaptcha-v3'
-      )
-        .replace(/^["']|["']$/g, '')
-        .trim()
-        .toLowerCase();
-      const provider =
-        providerType === 'enterprise' || providerType === 'recaptcha-enterprise'
-          ? new ReCaptchaEnterpriseProvider(cleanSiteKey)
-          : new ReCaptchaV3Provider(cleanSiteKey);
-
-      appCheck = initializeAppCheck(app, {
-        provider,
-        isTokenAutoRefreshEnabled: true,
-      });
-    } catch (err) {
-      console.warn('ReCaptcha provider initialization note:', err);
-    }
-  } else if (import.meta.env.DEV) {
-    // 2. Development-only debug token provider (stripped from production builds)
+  // Development-only debug token activation (tree-shaken out of production builds).
+  // Must be set on `self` BEFORE calling initializeAppCheck so the Firebase SDK
+  // natively uses its DebugProvider (supports boolean `true` or a registered UUID).
+  let devDebugEnabled = false;
+  if (import.meta.env.DEV) {
     const rawDebugToken = import.meta.env.VITE_FIREBASE_APP_CHECK_DEBUG_TOKEN;
     const cleanDebugToken =
       typeof rawDebugToken === 'string'
         ? rawDebugToken.replace(/^["']|["']$/g, '').trim()
         : undefined;
 
-    if (cleanDebugToken && cleanDebugToken !== 'false') {
-      try {
-        // @ts-expect-error - App Check debug token on window
-        self.FIREBASE_APPCHECK_DEBUG_TOKEN = cleanDebugToken;
+    if (cleanDebugToken === 'true') {
+      // @ts-expect-error - Firebase App Check debug flag on self
+      self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+      devDebugEnabled = true;
+    } else if (cleanDebugToken && cleanDebugToken !== 'false') {
+      // @ts-expect-error - Firebase App Check debug token on self
+      self.FIREBASE_APPCHECK_DEBUG_TOKEN = cleanDebugToken;
+      devDebugEnabled = true;
+    }
+  }
 
-        const provider = new CustomProvider({
-          getToken: async () => {
-            try {
-              const endpoint = `https://firebaseappcheck.googleapis.com/v1/projects/${firebaseConfig.projectId}/apps/${firebaseConfig.appId}:exchangeDebugToken?key=${firebaseConfig.apiKey}`;
-              const res = await fetch(endpoint, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ debugToken: cleanDebugToken }),
-              });
-              if (!res.ok) {
-                throw new Error(`Debug token exchange failed (${res.status})`);
-              }
-              const data = await res.json();
-              const ttlSeconds = parseInt(data.ttl, 10) || 3600;
-              return {
-                token: data.token,
-                expireTimeMillis: Date.now() + ttlSeconds * 1000,
-              };
-            } catch (exchangeErr) {
-              console.warn('App Check debug token exchange note:', exchangeErr);
-              throw exchangeErr;
-            }
-          },
-        });
+  if (isRealRecaptchaKey) {
+    try {
+      const providerType = (
+        import.meta.env.VITE_FIREBASE_APP_CHECK_PROVIDER || 'enterprise'
+      )
+        .replace(/^["']|["']$/g, '')
+        .trim()
+        .toLowerCase();
 
-        appCheck = initializeAppCheck(app, {
-          provider,
-          isTokenAutoRefreshEnabled: true,
-        });
-      } catch (err) {
-        console.warn('App Check custom debug provider initialization note:', err);
-      }
+      const provider =
+        providerType === 'recaptcha-v3' || providerType === 'v3'
+          ? new ReCaptchaV3Provider(cleanSiteKey)
+          : new ReCaptchaEnterpriseProvider(cleanSiteKey);
+
+      appCheck = initializeAppCheck(app, {
+        provider,
+        isTokenAutoRefreshEnabled: true,
+      });
+      globalStore[GLOBAL_APP_CHECK_KEY] = appCheck;
+    } catch (err) {
+      console.warn('Firebase App Check initialization note:', err);
+    }
+  } else if (import.meta.env.DEV && devDebugEnabled) {
+    try {
+      appCheck = initializeAppCheck(app, {
+        provider: new ReCaptchaEnterpriseProvider('dev-debug-only-site-key'),
+        isTokenAutoRefreshEnabled: true,
+      });
+      globalStore[GLOBAL_APP_CHECK_KEY] = appCheck;
+    } catch (err) {
+      console.warn('Firebase App Check debug initialization note:', err);
     }
   } else {
     console.info('Firebase App Check skipped: no valid reCAPTCHA site key configured.');
