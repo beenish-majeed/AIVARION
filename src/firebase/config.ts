@@ -36,13 +36,7 @@ export const app: FirebaseApp = !getApps().length
   ? initializeApp(firebaseConfig)
   : getApp();
 
-// Initialize Firebase Auth
-export const auth: Auth = getAuth(app);
-
-// Initialize Cloud Firestore
-export const db: Firestore = getFirestore(app);
-
-// Initialize Firebase App Check
+// Initialize Firebase App Check BEFORE other Firebase services (Auth, Firestore, AI Logic)
 export let appCheck: AppCheck | null = null;
 
 if (typeof window !== 'undefined') {
@@ -60,9 +54,14 @@ if (typeof window !== 'undefined') {
   // 1. If a real reCAPTCHA site key is present, initialize with reCAPTCHA provider
   if (isRealRecaptchaKey) {
     try {
-      const providerType = import.meta.env.VITE_FIREBASE_APP_CHECK_PROVIDER || 'recaptcha-v3';
+      const providerType = (
+        import.meta.env.VITE_FIREBASE_APP_CHECK_PROVIDER || 'recaptcha-v3'
+      )
+        .replace(/^["']|["']$/g, '')
+        .trim()
+        .toLowerCase();
       const provider =
-        providerType === 'enterprise'
+        providerType === 'enterprise' || providerType === 'recaptcha-enterprise'
           ? new ReCaptchaEnterpriseProvider(cleanSiteKey)
           : new ReCaptchaV3Provider(cleanSiteKey);
 
@@ -124,7 +123,13 @@ if (typeof window !== 'undefined') {
   }
 }
 
-// Initialize Firebase AI Logic
+// Initialize Firebase Auth (after App Check)
+export const auth: Auth = getAuth(app);
+
+// Initialize Cloud Firestore (after App Check)
+export const db: Firestore = getFirestore(app);
+
+// Initialize Firebase AI Logic (after App Check)
 export let aiService: AI | null = null;
 try {
   aiService = getAI(app, { backend: new GoogleAIBackend() });
