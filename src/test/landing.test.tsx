@@ -4,6 +4,13 @@ import React from 'react';
 import { LandingPage } from '../components/landing/LandingPage';
 import { HowItWorksSection } from '../components/landing/HowItWorksSection';
 import { HeroSection } from '../components/landing/HeroSection';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+vi.mock('../components/landing/Hero3DScene', () => ({
+  default: ({ isPaused }: { isPaused?: boolean }) => (
+    <div data-testid="hero-webgl-scene" data-paused={isPaused ? 'true' : 'false'} />
+  ),
+}));
 
 describe('AIVARION Phase 2 Landing Page Tests', () => {
   it('renders the complete four-step privacy sequence in How It Works', () => {
@@ -56,6 +63,48 @@ describe('AIVARION Phase 2 Landing Page Tests', () => {
       fireEvent.mouseDown(stage, { clientX: 200 });
       fireEvent.mouseMove(stage, { clientX: 120 });
       fireEvent.mouseUp(stage);
+    }
+  });
+
+  it('renders the WebGL hero at mobile widths when WebGL is supported', async () => {
+    const originalInnerWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+    const originalWebGL = Object.getOwnPropertyDescriptor(window, 'WebGLRenderingContext');
+    const originalGetContext = HTMLCanvasElement.prototype.getContext;
+    const getContext = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockImplementation(function (this: HTMLCanvasElement, contextId) {
+        if (contextId === 'webgl' || contextId === 'experimental-webgl') {
+          return {} as WebGLRenderingContext;
+        }
+        return originalGetContext.call(this, '2d');
+      });
+    const mockedScrollTrigger = Object.create(ScrollTrigger.prototype) as ScrollTrigger;
+    mockedScrollTrigger.kill = vi.fn();
+    const scrollTrigger = vi.spyOn(ScrollTrigger, 'create').mockReturnValue(mockedScrollTrigger);
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    Object.defineProperty(window, 'WebGLRenderingContext', {
+      configurable: true,
+      value: class MockWebGLRenderingContext {},
+    });
+
+    try {
+      const { container } = render(<HeroSection />);
+
+      expect(await screen.findByTestId('hero-webgl-scene')).toBeInTheDocument();
+      expect(screen.queryByText(/STATIC_MODE_ACTIVE/i)).not.toBeInTheDocument();
+      expect(container.querySelector('h1')).toBeInTheDocument();
+    } finally {
+      getContext.mockRestore();
+      scrollTrigger.mockRestore();
+      if (originalInnerWidth) {
+        Object.defineProperty(window, 'innerWidth', originalInnerWidth);
+      }
+      if (originalWebGL) {
+        Object.defineProperty(window, 'WebGLRenderingContext', originalWebGL);
+      } else {
+        Reflect.deleteProperty(window, 'WebGLRenderingContext');
+      }
     }
   });
 

@@ -76,8 +76,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
     checkMotionPreference();
     motionQuery.addEventListener('change', checkMotionPreference);
 
-    // 2. Detect small mobile width or WebGL availability
-    if (window.innerWidth < 640 || !isWebGLSupported()) {
+    // 2. Use the static scene only when WebGL is unavailable
+    if (!isWebGLSupported()) {
       setUseStaticFallback(true);
     }
 
