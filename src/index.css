@@ -36,6 +36,11 @@ body {
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
+.app-shell-viewport {
+  height: 100vh;
+  height: 100dvh;
+}
+
 html.light body {
   background-color: #F8F9FB;
   color: #0F0F12;

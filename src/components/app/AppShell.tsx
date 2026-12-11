@@ -155,7 +155,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   };
 
   return (
-    <div className="flex h-screen bg-white dark:bg-[#0B0B0B] text-zinc-900 dark:text-white overflow-hidden transition-colors duration-300 relative">
+    <div className="app-shell-viewport flex bg-white dark:bg-[#0B0B0B] text-zinc-900 dark:text-white overflow-hidden transition-colors duration-300 relative">
       {/* Mobile Sidebar Backdrop */}
       {isSidebarOpen && (
         <div
@@ -449,7 +449,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
 
           {/* AI Mode Selector Buttons & Theme Switcher in Header */}
-          <div className="flex items-center gap-2 sm:gap-3 max-w-full">
+          <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end sm:gap-3 max-w-full">
             <div className="flex items-center bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-full p-1 text-[11px] sm:text-xs">
               <button
                 onClick={() => setCurrentMode('private_local')}
